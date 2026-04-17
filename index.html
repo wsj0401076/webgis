@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>智慧城市地图应用 | ArcGIS JS SDK</title>
+    <!-- 使用 ArcGIS JS API 4.29 稳定版本 -->
+    <link rel="stylesheet" href="https://js.arcgis.com/4.29/esri/themes/light/main.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* ========== 页眉区域 ========== */
+        .app-header {
+            background: linear-gradient(135deg, #0a2b3e 0%, #1a5f7a 100%);
+            color: white;
+            padding: 0.9rem 2rem;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.15);
+            z-index: 20;
+            flex-shrink: 0;
+        }
+
+        .app-header h1 {
+            font-size: 1.4rem;
+            font-weight: 500;
+            letter-spacing: 1px;
+            margin-bottom: 0.25rem;
+        }
+
+        .app-header h1 span {
+            font-size: 1.2rem;
+            margin-right: 8px;
+        }
+
+        .app-header p {
+            font-size: 0.8rem;
+            opacity: 0.85;
+        }
+
+        /* ========== 主内容区域（地图 + 底图库侧边栏） ========== */
+        .main-layout {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* 地图容器 */
+        .map-area {
+            flex: 3;
+            position: relative;
+            background-color: #e8ecf0;
+        }
+
+        #viewDiv {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* 底图库侧边栏 */
+        .basemap-sidebar {
+            width: 300px;
+            background: #ffffff;
+            border-left: 1px solid #e2e6e9;
+            display: flex;
+            flex-direction: column;
+            box-shadow: -2px 0 12px rgba(0,0,0,0.06);
+            z-index: 15;
+        }
+
+        .sidebar-title {
+            padding: 1rem 1.2rem;
+            background: #f8fafc;
+            border-bottom: 1px solid #e9edf2;
+        }
+
+        .sidebar-title h3 {
+            font-size: 1rem;
+            color: #1e2a3a;
+            margin-bottom: 0.2rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .sidebar-title p {
+            font-size: 0.7rem;
+            color: #6c7a8a;
+        }
+
+        #basemapGalleryDiv {
+            flex: 1;
+            overflow-y: auto;
+            padding: 0.8rem;
+        }
+
+        /* 自定义微件样式覆盖 */
+        .esri-component {
+            box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+        }
+
+        /* 加载提示 */
+        .loading-tip {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(0,0,0,0.65);
+            color: white;
+            padding: 6px 14px;
+            border-radius: 24px;
+            font-size: 12px;
+            z-index: 100;
+            backdrop-filter: blur(4px);
+            pointer-events: none;
+            font-family: monospace;
+        }
+
+        /* 响应式布局 */
+        @media (max-width: 768px) {
+            .main-layout {
+                flex-direction: column;
+            }
+            .basemap-sidebar {
+                width: 100%;
+                height: 260px;
+                border-left: none;
+                border-top: 1px solid #e2e6e9;
+            }
+            .app-header {
+                padding: 0.6rem 1rem;
+            }
+            .app-header h1 {
+                font-size: 1.1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 区域一：页眉 -->
+    <div class="app-header">
+        <h1><span>🌍</span> 智慧城市地图应用</h1>
+        <p>ArcGIS Maps SDK for JavaScript 4.29 | 专题图层 + 底图库 + 完整微件 | 实时数据展示</p>
+    </div>
+
+    <!-- 区域二 + 区域三：地图区域与底图库区域 -->
+    <div class="main-layout">
+        <div class="map-area">
+            <div id="viewDiv"></div>
+            <div class="loading-tip" id="statusTip">⏳ 加载地图中...</div>
+        </div>
+        <div class="basemap-sidebar">
+            <div class="sidebar-title">
+                <h3>🗺️ 底图库</h3>
+                <p>点击缩略图切换底图 | 支持多种风格</p>
+            </div>
+            <div id="basemapGalleryDiv"></div>
+        </div>
+    </div>
+
+    <script src="https://js.arcgis.com/4.29/"></script>
+    <script>
+        require([
+            "esri/Map",
+            "esri/views/MapView",
+            "esri/widgets/Legend",
+            "esri/widgets/ScaleBar",
+            "esri/widgets/Search",
+            "esri/widgets/LayerList",
+            "esri/widgets/BasemapGallery",
+            "esri/layers/FeatureLayer"
+        ], function(Map, MapView, Legend, ScaleBar, Search, LayerList, BasemapGallery, FeatureLayer) {
+
+            // ========== 1. 专题图层：全球地震数据 (USGS 公开服务) ==========
+            // 该服务稳定可靠，包含地震等级、位置、时间等属性
+            const earthquakeLayer = new FeatureLayer({
+                url: "https://services.arcgis.com/ue9rwulIoeLEI9bj/arcgis/rest/services/Earthquakes/FeatureServer/0",
+                title: "🌋 全球实时地震点位",
+                outFields: ["*"],
+                opacity: 0.9,
+                popupTemplate: {
+                    title: "【{magnitude} 级地震】",
+                    content: [
+                        {
+                            type: "fields",
+                            fieldInfos: [
+                                { fieldName: "place", label: "发生位置", tooltip: "地点描述" },
+                                { fieldName: "time", label: "地震时间", format: { dateFormat: "short-date-short-time" } },
+                                { fieldName: "depth", label: "震源深度", format: { digitSeparator: true, places: 0 } },
+                                { fieldName: "magType", label: "震级类型" }
+                            ]
+                        }
+                    ]
+                },
+                renderer: {
+                    type: "simple",
+                    symbol: {
+                        type: "simple-marker",
+                        color: [220, 60, 40, 0.85],
+                        size: 8,
+                        outline: { color: [255, 255, 255], width: 1.2 }
+                    },
+                    visualVariables: [{
+                        type: "size",
+                        field: "magnitude",
+                        minDataValue: 2,
+                        maxDataValue: 7,
+                        minSize: 4,
+                        maxSize: 24,
+                        legendOptions: {
+                            title: "地震震级 (M)"
+                        }
+                    }]
+                }
+            });
+
+            // ========== 2. 自采集数据示例：世界主要城市图层 (ArcGIS Online 公共数据) ==========
+            // 该图层可作为用户自采集数据的替代演示，展示点位分布与属性弹窗
+            const citiesLayer = new FeatureLayer({
+                url: "https://services.arcgis.com/P3ePLMYs2RVChkJx/arcgis/rest/services/World_Cities/FeatureServer/0",
+                title: "🏙️ 世界主要城市 (自采集示例)",
+                outFields: ["CITY_NAME", "POP", "COUNTRY", "POP_RANK"],
+                popupTemplate: {
+                    title: "{CITY_NAME}",
+                    content: "📍 国家/地区: {COUNTRY}<br>👥 人口数量: {POP} 万<br>⭐ 人口等级: {POP_RANK}"
+                },
+                renderer: {
+                    type: "simple",
+                    symbol: {
+                        type: "simple-marker",
+                        color: [54, 162, 235, 0.7],
+                        size: 7,
+                        outline: { color: [255, 255, 255], width: 0.8 }
+                    }
+                }
+            });
+
+            // ========== 创建地图，添加底图与图层 ==========
+            // 初始底图选用深灰色矢量图，突出专题数据
+            const map = new Map({
+                basemap: "gray-vector",
+                layers: [earthquakeLayer, citiesLayer]
+            });
+
+            // ========== 创建地图视图，设置初始视野（中国及周边） ==========
+            const view = new MapView({
+                container: "viewDiv",
+                map: map,
+                center: [104.0, 35.0],      // 经度, 纬度 (中国区域)
+                zoom: 4,
+                ui: {
+                    components: ["attribution"]   // 手动控制UI组件，避免重复
+                }
+            });
+
+            // ========== 视图加载完成后添加所有微件 ==========
+            view.when(function() {
+                console.log("✅ 地图视图加载成功，开始添加微件...");
+                
+                // 更新状态提示
+                const tipEl = document.getElementById("statusTip");
+                if (tipEl) tipEl.innerText = "✅ 地图已就绪 | 数据: 全球地震 + 主要城市";
+
+                // ----- 1. 比例尺 (ScaleBar) 置于左下角 -----
+                const scaleBar = new ScaleBar({
+                    view: view,
+                    unit: "metric",      // 公制单位
+                    style: "ruler"       // 标尺样式
+                });
+                view.ui.add(scaleBar, "bottom-left");
+
+                // ----- 2. 图例 (Legend) 置于右下角 -----
+                const legend = new Legend({
+                    view: view,
+                    layerInfos: [
+                        { layer: earthquakeLayer, title: "地震点位 (震级大小)" },
+                        { layer: citiesLayer, title: "主要城市分布" }
+                    ]
+                });
+                view.ui.add(legend, "bottom-right");
+
+                // ----- 3. 搜索框 (Search) 置于右上角 -----
+                const searchWidget = new Search({
+                    view: view,
+                    includeDefaultSources: true,   // 包含默认地理编码服务
+                    locationEnabled: true,
+                    popupEnabled: true,
+                    maxResults: 6,
+                    placeholder: "搜索地点或地址..."
+                });
+                view.ui.add(searchWidget, "top-right");
+
+                // ----- 4. 图层列表 (LayerList) 置于左上角，支持显示/隐藏图层 -----
+                const layerList = new LayerList({
+                    view: view,
+                    selectionEnabled: true,         // 允许选择图层
+                    visibilityAppearance: "checkbox" // 显示可见性复选框
+                });
+                view.ui.add(layerList, "top-left");
+
+                // ----- 5. 底图库 (BasemapGallery) 放置在右侧侧边栏容器中 -----
+                const basemapGallery = new BasemapGallery({
+                    view: view,
+                    container: "basemapGalleryDiv"
+                });
+
+                // 可选：监听底图切换事件，在控制台输出
+                basemapGallery.watch("activeBasemap", (newBasemap) => {
+                    console.log("底图已切换至:", newBasemap.title);
+                });
+
+                // 小优化：让图例和比例尺等微件有一定圆角与层次感（无需额外操作，自带样式）
+            });
+
+            // 加载失败时的错误处理
+            view.catch(function(error) {
+                console.error("❌ 地图加载失败:", error);
+                const tipEl = document.getElementById("statusTip");
+                if (tipEl) {
+                    tipEl.innerText = "⚠️ 地图加载失败，请检查网络后刷新页面";
+                    tipEl.style.background = "rgba(200,50,40,0.85)";
+                }
+                // 在视图区域显示更明显的错误提示
+                const errorDiv = document.createElement("div");
+                errorDiv.style.position = "absolute";
+                errorDiv.style.top = "40%";
+                errorDiv.style.left = "50%";
+                errorDiv.style.transform = "translate(-50%, -50%)";
+                errorDiv.style.background = "rgba(0,0,0,0.75)";
+                errorDiv.style.color = "#ffb5a7";
+                errorDiv.style.padding = "16px 24px";
+                errorDiv.style.borderRadius = "12px";
+                errorDiv.style.zIndex = "1000";
+                errorDiv.style.fontSize = "14px";
+                errorDiv.style.textAlign = "center";
+                errorDiv.innerHTML = "⚠️ 无法加载地图服务<br><span style='font-size:12px;'>请检查互联网连接或稍后刷新页面</span>";
+                document.getElementById("viewDiv").appendChild(errorDiv);
+            });
+
+            // 监听视图的 stationary 事件，确认地图可交互后移除加载提示样式（可选）
+            let loadedFlag = false;
+            view.watch("stationary", (val) => {
+                if (val && !loadedFlag) {
+                    loadedFlag = true;
+                    setTimeout(() => {
+                        const tip = document.getElementById("statusTip");
+                        if (tip) tip.style.opacity = "0.6";
+                    }, 2000);
+                }
+            });
+        });
+    </script>
+</body>
+</html>
