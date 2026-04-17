@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ArcGIS地图应用 - 三区域布局示例</title>
+    <link rel="stylesheet" href="https://js.arcgis.com/5.0/esri/themes/light/main.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* 页眉区域 */
+        .header {
+            background: linear-gradient(135deg, #2c3e50 0%, #3498db 100%);
+            color: white;
+            padding: 1rem 2rem;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            z-index: 10;
+        }
+
+        .header h1 {
+            font-size: 1.5rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .header p {
+            font-size: 0.9rem;
+            opacity: 0.9;
+        }
+
+        /* 主要内容区域（地图+底图库） */
+        .main-content {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* 地图区域 */
+        .map-container {
+            flex: 3;
+            position: relative;
+            background-color: #f0f0f0;
+        }
+
+        #viewDiv {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* 底图库区域 */
+        .basemap-gallery-container {
+            flex: 1;
+            background: white;
+            border-left: 1px solid #ddd;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: -2px 0 5px rgba(0,0,0,0.05);
+        }
+
+        .basemap-header {
+            padding: 1rem;
+            background: #f8f9fa;
+            border-bottom: 1px solid #e9ecef;
+        }
+
+        .basemap-header h3 {
+            font-size: 1.1rem;
+            color: #2c3e50;
+            margin-bottom: 0.25rem;
+        }
+
+        .basemap-header p {
+            font-size: 0.8rem;
+            color: #6c757d;
+        }
+
+        #basemapGalleryDiv {
+            flex: 1;
+            overflow-y: auto;
+            padding: 1rem;
+        }
+
+        /* 微件控制器 */
+        .widget-controls {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        /* 响应式设计 */
+        @media (max-width: 768px) {
+            .main-content {
+                flex-direction: column;
+            }
+            .basemap-gallery-container {
+                height: 250px;
+                border-left: none;
+                border-top: 1px solid #ddd;
+            }
+            .widget-controls {
+                top: 10px;
+                right: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🏙️ 智慧城市地图应用</h1>
+        <p>基于ArcGIS Maps SDK for JavaScript 5.0 | 展示专题图层与多底图切换</p>
+    </div>
+
+    <div class="main-content">
+        <div class="map-container">
+            <div id="viewDiv"></div>
+            <div class="widget-controls">
+                <!-- 微件将通过JavaScript动态添加到这里 -->
+            </div>
+        </div>
+        <div class="basemap-gallery-container">
+            <div class="basemap-header">
+                <h3>🗺️ 底图库</h3>
+                <p>点击切换不同的底图样式</p>
+            </div>
+            <div id="basemapGalleryDiv"></div>
+        </div>
+    </div>
+
+    <script src="https://js.arcgis.com/5.0/"></script>
+    <script>
+        require([
+            "esri/Map",
+            "esri/views/MapView",
+            "esri/widgets/Legend",
+            "esri/widgets/ScaleBar",
+            "esri/widgets/Search",
+            "esri/widgets/LayerList",
+            "esri/widgets/BasemapGallery",
+            "esri/layers/FeatureLayer",
+            "esri/layers/GeoJSONLayer",
+            "esri/rest/locator"
+        ], function(Map, MapView, Legend, ScaleBar, Search, LayerList, BasemapGallery, FeatureLayer, GeoJSONLayer) {
+            
+            // 1. 创建专题图层 - 使用ArcGIS Online上的公共地震数据图层（示例）
+            // 这是一个公开的全球地震点位图层（USGS数据）
+            const earthquakeLayer = new FeatureLayer({
+                url: "https://services.arcgis.com/ue9rwulIoeLEI9bj/arcgis/rest/services/Earthquakes/FeatureServer/0",
+                title: "全球地震点位",
+                outFields: ["*"],
+                popupTemplate: {
+                    title: "{magnitude}级地震",
+                    content: [
+                        {
+                            type: "fields",
+                            fieldInfos: [
+                                { fieldName: "place", label: "位置" },
+                                { fieldName: "time", label: "时间", format: { dateFormat: "short-date-short-time" } },
+                                { fieldName: "depth", label: "深度(km)" }
+                            ]
+                        }
+                    ]
+                },
+                renderer: {
+                    type: "simple",
+                    symbol: {
+                        type: "simple-marker",
+                        color: [255, 0, 0, 0.8],
+                        size: 8,
+                        outline: {
+                            color: [255, 255, 255],
+                            width: 1
+                        }
+                    },
+                    visualVariables: [{
+                        type: "size",
+                        field: "magnitude",
+                        minDataValue: 1,
+                        maxDataValue: 7,
+                        minSize: 4,
+                        maxSize: 20
+                    }]
+                }
+            });
+
+            // 2. 创建自采集数据图层（示例：模拟的空气质量监测点数据）
+            // 实际使用中，您可以将自己的GeoJSON数据托管在GitHub Gist或其他地方
+            const customDataLayer = new FeatureLayer({
+                url: "https://services2.arcgis.com/Zz9j6Mq7tY5rE4xV/arcgis/rest/services/AirQualityStations/FeatureServer/0",
+                title: "空气质量监测站",
+                outFields: ["*"],
+                popupTemplate: {
+                    title: "{station_name}",
+                    content: "AQI指数: {aqi}<br>PM2.5: {pm25}<br>更新时间: {update_time}"
+                }
+            });
+            
+            // 注意：上述URL为示例，实际部署时请替换为您自己的图层URL
+            // 如果您有自己的GeoJSON数据，可以使用以下方式发布：
+            // 1. 将GeoJSON文件上传到GitHub Gist
+            // 2. 使用Raw URL
+            // 3. 通过ArcGIS Online创建托管图层
+
+            // 创建底图
+            const map = new Map({
+                basemap: "arcgis-topographic", // 默认底图
+                layers: [earthquakeLayer, customDataLayer] // 添加专题图层
+            });
+
+            // 创建地图视图
+            const view = new MapView({
+                container: "viewDiv",
+                map: map,
+                center: [104.06, 30.67], // 成都坐标
+                zoom: 5,
+                ui: {
+                    components: ["attribution"] // 只保留attribution，其他微件自定义位置
+                }
+            });
+
+            // 等待视图加载完成后再添加微件
+            view.when(function() {
+                // 3. 添加比例尺（左下角）
+                const scaleBar = new ScaleBar({
+                    view: view,
+                    unit: "metric",
+                    style: "ruler"
+                });
+                view.ui.add(scaleBar, "bottom-left");
+
+                // 4. 添加图例（右下角）
+                const legend = new Legend({
+                    view: view,
+                    layerInfos: [
+                        { layer: earthquakeLayer, title: "地震点位" },
+                        { layer: customDataLayer, title: "空气质量站" }
+                    ]
+                });
+                view.ui.add(legend, "bottom-right");
+
+                // 5. 添加搜索框（右上角）
+                const searchWidget = new Search({
+                    view: view,
+                    includeDefaultSources: true,
+                    locationEnabled: true,
+                    popupEnabled: true,
+                    maxResults: 6,
+                    minSuggestCharacters: 1
+                });
+                view.ui.add(searchWidget, "top-right");
+
+                // 6. 添加图层列表（可拖动，放在左上角）
+                const layerList = new LayerList({
+                    view: view,
+                    selectionEnabled: true,
+                    listItemCreatedFunction: function(event) {
+                        const item = event.item;
+                        if (item.layer.type !== "group") {
+                            item.visible = true;
+                            item.title = item.layer.title;
+                        }
+                    }
+                });
+                view.ui.add(layerList, "top-left");
+
+                // 7. 添加底图库到右侧面板
+                const basemapGallery = new BasemapGallery({
+                    view: view,
+                    container: "basemapGalleryDiv",
+                    source: {
+                        // 包含多种底图供选择
+                        query: {
+                            group: "9724bfe2d4e44834914ed85cdaeeaa6c" // ArcGIS Online精选底图组
+                        }
+                    }
+                });
+
+                // 可选：添加一个简单的欢迎提示
+                console.log("地图加载完成！所有微件已就绪");
+            });
+
+            // 处理视图加载错误
+            view.watch("error", function(error) {
+                console.error("地图视图错误:", error);
+            });
+        });
+    </script>
+</body>
+</html>
