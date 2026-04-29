@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>丝路茶语 · 茶叶大航海时代 | 空间叙事史诗地图</title>
+    <!-- Leaflet 核心库 -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- 字体、图标与动画 -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,600;14..32,700;14..32,800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <!-- AOS 轻量滚动风格(不过地图驱动为主, 辅助感) -->
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+            background: #0b1219;
+        }
+
+        #map {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            transition: filter 0.3s;
+        }
+
+        /* 叙事面板 - 高级毛玻璃 + 图片区 */
+        .narrative-panel {
+            position: absolute;
+            bottom: 25px;
+            left: 25px;
+            right: 25px;
+            background: rgba(15, 20, 28, 0.88);
+            backdrop-filter: blur(18px);
+            border-radius: 32px;
+            padding: 0;
+            color: #f5efe7;
+            border: 1px solid rgba(212, 175, 55, 0.35);
+            box-shadow: 0 25px 45px -12px rgba(0,0,0,0.6), 0 0 0 1px rgba(212,175,55,0.1) inset;
+            z-index: 10;
+            pointer-events: auto;
+            transition: all 0.3s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+            max-width: 560px;
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+        }
+
+        .panel-inner {
+            padding: 18px 24px 20px 24px;
+        }
+
+        .chapter-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+        }
+        .chapter-header h3 {
+            font-size: 1.5rem;
+            font-weight: 700;
+            letter-spacing: -0.4px;
+            background: linear-gradient(135deg, #f3e7c0, #d4af37);
+            background-clip: text;
+            -webkit-background-clip: text;
+            color: transparent;
+            margin: 0;
+        }
+        .chapter-badge {
+            background: rgba(212, 175, 55, 0.2);
+            backdrop-filter: blur(4px);
+            border: 1px solid #d4af37;
+            color: #d4af37;
+            font-size: 0.7rem;
+            font-weight: 600;
+            padding: 4px 14px;
+            border-radius: 40px;
+        }
+
+        .story-content {
+            font-size: 0.93rem;
+            line-height: 1.5;
+            margin: 10px 0 12px;
+            opacity: 0.92;
+        }
+
+        /* 图片画廊区 - 每章配插图 */
+        .story-media {
+            margin: 12px 0 12px;
+            border-radius: 20px;
+            overflow: hidden;
+            background: rgba(0,0,0,0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            max-height: 140px;
+        }
+        .story-img {
+            width: 100%;
+            height: auto;
+            max-height: 140px;
+            object-fit: cover;
+            transition: transform 0.3s ease;
+            display: block;
+        }
+        .img-attribution {
+            font-size: 0.6rem;
+            text-align: right;
+            opacity: 0.6;
+            margin-top: 4px;
+        }
+
+        .story-detail {
+            margin-top: 12px;
+            font-size: 0.75rem;
+            border-top: 1px solid rgba(255,255,255,0.2);
+            padding-top: 12px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .story-meta {
+            display: flex;
+            gap: 18px;
+            font-size: 0.72rem;
+            color: #cfcfcf;
+        }
+        .story-meta span i {
+            margin-right: 5px;
+            width: 18px;
+            color: #d4af37;
+        }
+
+        .nav-buttons {
+            display: flex;
+            gap: 12px;
+        }
+        .nav-btn {
+            background: rgba(255,255,245,0.12);
+            border: 1px solid rgba(212,175,55,0.5);
+            padding: 7px 20px;
+            border-radius: 100px;
+            color: #f0ede8;
+            font-size: 0.75rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-family: 'Inter', sans-serif;
+        }
+        .nav-btn:hover {
+            background: #d4af37;
+            color: #0b1219;
+            border-color: #d4af37;
+            transform: scale(1.02);
+        }
+
+        .layer-info {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0,0,0,0.7);
+            backdrop-filter: blur(12px);
+            padding: 8px 20px;
+            border-radius: 60px;
+            z-index: 10;
+            font-size: 0.72rem;
+            font-weight: 500;
+            color: #e6d5b3;
+            font-family: monospace;
+            pointer-events: none;
+            border-right: 3px solid #d4af37;
+            letter-spacing: 0.5px;
+        }
+        .timeline-hint {
+            position: absolute;
+            bottom: 28px;
+            right: 28px;
+            background: rgba(0,0,0,0.5);
+            backdrop-filter: blur(8px);
+            border-radius: 40px;
+            padding: 6px 18px;
+            font-size: 0.7rem;
+            z-index: 10;
+            color: #e0d6c2;
+            pointer-events: none;
+            font-weight: 400;
+        }
+
+        @media (max-width: 700px) {
+            .narrative-panel { left: 16px; right: 16px; bottom: 16px; max-width: none; }
+            .chapter-header h3 { font-size: 1.2rem; }
+            .story-media { max-height: 110px; }
+            .story-meta { gap: 12px; flex-wrap: wrap; }
+        }
+
+        /* 自定义标记样式 */
+        .tea-icon, .ship-icon {
+            font-size: 26px;
+            filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5));
+        }
+        .leaflet-div-icon {
+            background: transparent;
+            border: none;
+        }
+        /* 控制台自定义 */
+        .info.legend {
+            background: rgba(0,0,0,0.6);
+            backdrop-filter: blur(8px);
+            border-radius: 32px;
+            padding: 4px 12px;
+        }
+    </style>
+</head>
+<body>
+
+<div id="map"></div>
+
+<div class="narrative-panel" id="narrativePanel">
+    <div class="panel-inner">
+        <div class="chapter-header">
+            <h3><i class="fas fa-leaf" style="color:#d4af37;"></i> 茶香万里 · 无名航者</h3>
+            <span class="chapter-badge" id="chapterIdx">序章</span>
+        </div>
+        <div class="story-media" id="storyMedia">
+            <img id="chapterImg" class="story-img" src="https://picsum.photos/id/104/560/140" alt="茶山意境">
+        </div>
+        <div class="story-content" id="storyText">
+            聚焦小人物的命运：一位福建茶农之子林远，在16世纪大航海时代作为水手，将茶树种子与制茶技艺带往海外。地图将带你穿越时空，跟随他的足迹——缩放、漫游，解锁茶叶全球化脉络。
+        </div>
+        <div class="story-detail">
+            <div class="story-meta">
+                <span><i class="fas fa-map-marker-alt"></i> <span id="storyLocation">起点·福建月港</span></span>
+                <span><i class="far fa-calendar-alt"></i> <span id="storyTime">1547年 春</span></span>
+                <span><i class="fas fa-ship"></i> <span id="storyEvent">茶农之子登船</span></span>
+            </div>
+            <div class="nav-buttons">
+                <button class="nav-btn" id="prevBtn"><i class="fas fa-arrow-left"></i> 前章</button>
+                <button class="nav-btn" id="nextBtn">后章 <i class="fas fa-arrow-right"></i></button>
+            </div>
+        </div>
+        <div class="img-attribution" id="imgCredit">🎨 历史艺术再现</div>
+    </div>
+</div>
+<div class="layer-info">
+    <i class="fas fa-compass"></i> 叙事图层 · <span id="layerName">茶叶源起</span> | 🗺️ 缩放/漫游驱动史诗
+</div>
+<div class="timeline-hint">
+    <i class="fas fa-hand-peace"></i> 拖动/缩放地图 → 故事自动推进  |  也可点击前后章
+</div>
+
+<script>
+    (function() {
+        // ---------- 配图资源库 (免费授权风格/或CC0风格，增强视觉) ----------
+        const imagePool = {
+            0: "https://cdn.pixabay.com/photo/2015/10/29/11/34/tea-1011560_640.jpg",        // 福建茶山
+            1: "https://cdn.pixabay.com/photo/2017/01/20/15/08/ship-1994900_640.jpg",        // 马尼拉古船
+            2: "https://cdn.pixabay.com/photo/2019/07/23/13/51/spice-4357470_640.jpg",        // 香料群岛
+            3: "https://cdn.pixabay.com/photo/2016/11/22/22/33/storm-1850670_640.jpg",        // 好望角风暴
+            4: "https://cdn.pixabay.com/photo/2019/05/09/12/38/tea-party-4191735_640.jpg",     // 欧洲宫廷茶会
+            5: "https://cdn.pixabay.com/photo/2017/12/06/13/53/globe-3001845_640.jpg"         // 全球化茶叶
+        };
+        const imgCredits = {
+            0: "📷 武夷山茶田 (Pixabay)",
+            1: "⛵ 大航海商船 (Pixabay)",
+            2: "🌶️ 摩鹿加香料 (Pixabay)",
+            3: "🌊 风暴之角 (Pixabay)",
+            4: "👑 维多利亚时代茶会 (Pixabay)",
+            5: "🌏 茶叶贸易版图 (Pixabay)"
+        };
+
+        // 初始化地图
+        const map = L.map('map').setView([28.5, 108.5], 4.8);
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; CartoDB',
+            subdomains: 'abcd',
+            maxZoom: 12,
+            minZoom: 2.5
+        }).addTo(map);
+
+        // 图层组
+        let teaLayerGroup = L.layerGroup();
+        let shippingRoutesGroup = L.layerGroup();
+        teaLayerGroup.addTo(map);
+        shippingRoutesGroup.addTo(map);
+
+        // ---------- 丰富后的章节: 饱满故事细节 + 多媒体 ----------
+        const chapters = [
+            {
+                id: 0,
+                title: "🍃 源起 · 八闽深山",
+                badge: "卷一 · 茶种初生",
+                text: "1547年春，福建武夷山深处，茶农之子「林远」瞒着家人，将三十六粒武夷茶籽缝入衣襟。他登上月港一艘走私商船，梦想把东方灵叶带给大洋彼岸的异乡人。此时明朝海禁森严，但他的决心如茶芽般倔强生长。",
+                location: "福建月港 · 九龙江口",
+                time: "1547年 春分",
+                event: "启程 · 无名水手",
+                view: { center: [24.48, 118.08], zoom: 8.5 },
+                layerSetup: () => {
+                    teaLayerGroup.clearLayers();
+                    shippingRoutesGroup.clearLayers();
+                    L.marker([24.48, 118.08], { icon: L.divIcon({ html: '🍃', iconSize: [32,32], className: 'tea-icon' }) }).addTo(teaLayerGroup);
+                    L.circleMarker([24.48, 118.08], { color: '#d4af37', radius: 14, fillOpacity: 0.4, weight: 2 }).addTo(teaLayerGroup).bindTooltip("林远故里 · 茶种起源地", { permanent: false, sticky: true });
+                }
+            },
+            {
+                id: 1,
+                title: "🌊 乘风 · 月港至马尼拉",
+                badge: "卷二 · 波涛商路",
+                text: "商船横渡南海，夜遇暴风雨，林远冒死护住茶籽。抵达马尼拉后，西班牙总督品尝散茶惊叹不已。林远将茶籽赠予当地华侨首领，并传授炒青工艺。茶叶从此扎根吕宋，航向更远的西方。",
+                location: "马尼拉湾 · 吕宋岛",
+                time: "1549年 盛夏",
+                event: "茶叶跨海首站",
+                view: { center: [14.58, 120.98], zoom: 9.2 },
+                layerSetup: () => {
+                    teaLayerGroup.clearLayers();
+                    shippingRoutesGroup.clearLayers();
+                    let route = L.polyline([[24.48, 118.08], [18.2, 116.5], [14.58, 120.98]], { color: '#c49a6c', weight: 3.5, opacity: 0.9, dashArray: '6, 8' }).addTo(shippingRoutesGroup);
+                    route.bindTooltip("🌊 林远航迹 · 茶种第一次远航");
+                    L.marker([14.58, 120.98], { icon: L.divIcon({ html: '⛵', iconSize: [28,28], className: 'ship-icon' }) }).addTo(shippingRoutesGroup);
+                    L.circleMarker([14.58, 120.98], { color: '#e0ac69', radius: 11, fillOpacity: 0.5 }).addTo(teaLayerGroup).bindTooltip("马尼拉 · 茶叶登陆纪念碑");
+                }
+            },
+            {
+                id: 2,
+                title: "☕ 交融 · 香料群岛与茶",
+                badge: "卷三 · 技艺远传",
+                text: "船队抵达摩鹿加群岛，林远发现当地土著将茶叶与丁香、豆蔻一起咀嚼。他与葡萄牙商人合作建立小型茶园，教会当地人揉捻与干燥。绿茶与香料的融合催生了最早的调味茶雏形。",
+                location: "特尔纳特岛 · 摩鹿加群岛",
+                time: "1552年 秋分",
+                event: "制茶技术落地",
+                view: { center: [0.78, 127.38], zoom: 7.5 },
+                layerSetup: () => {
+                    teaLayerGroup.clearLayers();
+                    shippingRoutesGroup.clearLayers();
+                    L.marker([0.78, 127.38], { icon: L.divIcon({ html: '🌿', iconSize: [30,30] }) }).addTo(teaLayerGroup);
+                    L.circle([0.78, 127.38], { radius: 65000, color: '#b87c4f', weight: 1.5, fillOpacity: 0.2 }).addTo(teaLayerGroup);
+                    let route2 = L.polyline([[14.58, 120.98], [4.5, 125.0], [0.78, 127.38]], { color: '#b87c4f', weight: 3, opacity: 0.75 }).addTo(shippingRoutesGroup);
+                    route2.bindTooltip("香料群岛航线 · 茶叶与香料的相遇");
+                }
+            },
+            {
+                id: 3,
+                title: "🐚 转折 · 好望角风暴",
+                badge: "卷四 · 生死航程",
+                text: "绕行非洲好望角，百年罕见的飓风撕裂船帆。林远死死抱住仅存的陶罐——里面是他改良的红茶菌种与发酵配方。18名船员丧生，他幸存下来，红茶发酵的奥秘即将改变世界。",
+                location: "好望角 · 非洲南端风暴区",
+                time: "1556年 冬至",
+                event: "红茶配方西传",
+                view: { center: [-34.35, 18.47], zoom: 7.8 },
+                layerSetup: () => {
+                    teaLayerGroup.clearLayers();
+                    shippingRoutesGroup.clearLayers();
+                    let stormMark = L.circleMarker([-34.35, 18.47], { color: '#8e6b4a', radius: 20, fillOpacity: 0.4, weight: 2 }).addTo(teaLayerGroup);
+                    stormMark.bindTooltip("⚡ 风暴核心区域 · 茶香绝境重生", { sticky: true });
+                    L.polyline([[0.78, 127.38], [-12.2, 45.2], [-34.35, 18.47]], { color: '#a06e48', weight: 2.5, opacity: 0.7, dashArray: '8, 10' }).addTo(shippingRoutesGroup);
+                }
+            },
+            {
+                id: 4,
+                title: "👑 风靡 · 欧洲宫廷",
+                badge: "卷五 · 红茶革命",
+                text: "林远抵达里斯本，将红茶献给葡萄牙王室。凯瑟琳公主嫁入英国宫廷时，携带大量红茶作为嫁妆。伦敦咖啡馆里，红茶从贵族专享逐渐平民化。林远在里斯本开设“东方叶”茶室，终年63岁。",
+                location: "伦敦 · 圣詹姆斯宫",
+                time: "1562年 仲夏",
+                event: "茶叶征服欧洲",
+                view: { center: [51.507, -0.127], zoom: 9.8 },
+                layerSetup: () => {
+                    teaLayerGroup.clearLayers();
+                    shippingRoutesGroup.clearLayers();
+                    L.marker([51.507, -0.127], { icon: L.divIcon({ html: '👑', iconSize: [34,34] }) }).addTo(teaLayerGroup);
+                    L.circle([51.507, -0.127], { radius: 4500, color: '#d4af37', fillColor: '#f3c682', fillOpacity: 0.25 }).addTo(teaLayerGroup);
+                    let euroRoute = L.polyline([[-34.35, 18.47], [28.6, -16.5], [51.507, -0.127]], { color: '#c4904e', weight: 2.8 }).addTo(shippingRoutesGroup);
+                    euroRoute.bindTooltip("红茶宫廷传播路线 · 改变西方饮品史");
+                }
+            },
+            {
+                id: 5,
+                title: "🌍 余韵 · 全球化茶脉",
+                badge: "终章 · 万物回响",
+                text: "林远晚年辗转回到福建月港，白发苍苍的他将毕生航海日志赠予同乡。今天，茶叶成为全球第二大饮品，贸易额超200亿美元。阿萨姆、锡兰、祁门红茶……每一片茶叶都承载着无名水手的故事。",
+                location: "世界 · 茶叶贸易网络",
+                time: "1570年 秋暮",
+                event: "文化传承永续",
+                view: { center: [22, 18], zoom: 2.8 },
+                layerSetup: () => {
+                    teaLayerGroup.clearLayers();
+                    shippingRoutesGroup.clearLayers();
+                    let worldPoints = [[28.5, 95.0], [27.1, 78.0], [-1.3, 36.8], [8.5, -11.5], [42.7, 41.5], [35.6, 139.7], [6.9, 79.9]];
+                    worldPoints.forEach(p => {
+                        L.circleMarker(p, { color: '#7fab60', radius: 6, fillOpacity: 0.7, weight: 1 }).addTo(teaLayerGroup);
+                    });
+                    L.marker([24.48, 118.08], { icon: L.divIcon({ html: '🍂', iconSize: [32,32] }) }).addTo(teaLayerGroup).bindTooltip("林远归乡 · 传奇终点 亦是起点");
+                    // 多条主要茶叶贸易线示意
+                    L.polyline([[24.48, 118.08], [14.58, 120.98], [0.78, 127.38], [-34.35, 18.47], [51.507, -0.127]], { color: '#d4af37', weight: 2, opacity: 0.5, dashArray: '4,8' }).addTo(shippingRoutesGroup);
+                }
+            }
+        ];
+
+        let currentChapter = 0;
+
+        // 更新整个面板，包括图片
+        function applyChapter(index) {
+            if (index < 0) index = 0;
+            if (index >= chapters.length) index = chapters.length - 1;
+            if (currentChapter === index && document.getElementById('storyText').innerText === chapters[index].text) return;
+            currentChapter = index;
+            const chap = chapters[currentChapter];
+
+            // DOM 元素更新
+            const chapterIdxSpan = document.getElementById('chapterIdx');
+            const storyTextDiv = document.getElementById('storyText');
+            const locationSpan = document.getElementById('storyLocation');
+            const timeSpan = document.getElementById('storyTime');
+            const eventSpan = document.getElementById('storyEvent');
+            const layerNameSpan = document.getElementById('layerName');
+            const chapterImg = document.getElementById('chapterImg');
+            const creditSpan = document.getElementById('imgCredit');
+            
+            if (chapterIdxSpan) chapterIdxSpan.innerText = chap.badge;
+            if (storyTextDiv) storyTextDiv.innerText = chap.text;
+            if (locationSpan) locationSpan.innerText = chap.location;
+            if (timeSpan) timeSpan.innerText = chap.time;
+            if (eventSpan) eventSpan.innerText = chap.event;
+            if (layerNameSpan) layerNameSpan.innerText = chap.badge;
+            
+            // 更新图片及版权说明
+            if (chapterImg && imagePool[chap.id]) {
+                chapterImg.src = imagePool[chap.id];
+                chapterImg.alt = `插图: ${chap.title}`;
+            }
+            if (creditSpan && imgCredits[chap.id]) {
+                creditSpan.innerHTML = `<i class="fas fa-camera"></i> ${imgCredits[chap.id]}`;
+            }
+            
+            // 地图视角移动 (核心)
+            if (chap.view && map) {
+                map.flyTo(chap.view.center, chap.view.zoom, { duration: 1.1, easeLinearity: 0.6 });
+            }
+            
+            // 重置图层并添加新图层
+            if (teaLayerGroup && shippingRoutesGroup) {
+                teaLayerGroup.clearLayers();
+                shippingRoutesGroup.clearLayers();
+                chap.layerSetup();
+            }
+            
+            // 动态更新面板装饰色
+            const panelDiv = document.querySelector('.narrative-panel');
+            if (panelDiv) {
+                const themeColors = ['#7cb342', '#5d8cae', '#bc9a6c', '#8e6b4a', '#c29b4a', '#b0803c'];
+                panelDiv.style.borderLeft = `4px solid ${themeColors[currentChapter % themeColors.length]}`;
+            }
+        }
+
+        // ---------- 地理围栏 驱动故事 (地图缩放/移动自动推进) ----------
+        const zones = [
+            { center: [24.48, 118.08], radiusKm: 330, zoomMin: 6.5, chapterId: 0 },
+            { center: [14.58, 120.98], radiusKm: 300, zoomMin: 7.0, chapterId: 1 },
+            { center: [0.78, 127.38], radiusKm: 360, zoomMin: 6.2, chapterId: 2 },
+            { center: [-34.35, 18.47], radiusKm: 420, zoomMin: 6.0, chapterId: 3 },
+            { center: [51.507, -0.127], radiusKm: 300, zoomMin: 7.5, chapterId: 4 },
+            { center: [20, 20], radiusKm: 5900, zoomMin: 2.3, chapterId: 5 }
+        ];
+
+        function getDistanceKm(lat1, lon1, lat2, lon2) {
+            const R = 6371;
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLon = (lon2 - lon1) * Math.PI / 180;
+            const a = Math.sin(dLat/2)**2 + Math.cos(lat1 * Math.PI/180) * Math.cos(lat2 * Math.PI/180) * Math.sin(dLon/2)**2;
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+            return R * c;
+        }
+
+        function syncChapterFromMap() {
+            if (!map) return;
+            const center = map.getCenter();
+            const zoom = map.getZoom();
+            let bestMatch = currentChapter;
+            let bestScore = -1;
+            for (let zone of zones) {
+                const dist = getDistanceKm(center.lat, center.lng, zone.center[0], zone.center[1]);
+                const zoomOk = zoom >= (zone.zoomMin - 0.8);
+                if (zoomOk && dist < zone.radiusKm) {
+                    let score = (1 - dist/zone.radiusKm) * 15 + (zoom - zone.zoomMin) * 1.2;
+                    if (score > bestScore) {
+                        bestScore = score;
+                        bestMatch = zone.chapterId;
+                    }
+                }
+            }
+            if (zoom <= 3.0 && Math.abs(center.lat) < 55) bestMatch = 5;
+            if (bestMatch !== currentChapter) {
+                applyChapter(bestMatch);
+            }
+        }
+
+        map.on('moveend', syncChapterFromMap);
+        map.on('zoomend', syncChapterFromMap);
+
+        // ---------- 按钮交互强化，确保可靠 ----------
+        function bindNavButtons() {
+            const prevBtn = document.getElementById('prevBtn');
+            const nextBtn = document.getElementById('nextBtn');
+            if (prevBtn) {
+                const newPrev = prevBtn.cloneNode(true);
+                prevBtn.parentNode.replaceChild(newPrev, prevBtn);
+                newPrev.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    let newIdx = currentChapter - 1;
+                    if (newIdx >= 0) applyChapter(newIdx);
+                    else applyChapter(0);
+                });
+            }
+            if (nextBtn) {
+                const newNext = nextBtn.cloneNode(true);
+                nextBtn.parentNode.replaceChild(newNext, nextBtn);
+                newNext.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    let newIdx = currentChapter + 1;
+                    if (newIdx < chapters.length) applyChapter(newIdx);
+                    else applyChapter(chapters.length-1);
+                });
+            }
+        }
+
+        // 启动
+        applyChapter(0);
+        bindNavButtons();
+        setTimeout(() => syncChapterFromMap(), 300);
+
+        // 增加 额外的“茶叶飘香”点缀控制说明
+        const legendCtrl = L.control({ position: 'bottomleft' });
+        legendCtrl.onAdd = function() {
+            const div = L.DomUtil.create('div', 'info legend');
+            div.style.background = 'rgba(0,0,0,0.65)';
+            div.style.backdropFilter = 'blur(8px)';
+            div.style.borderRadius = '32px';
+            div.style.padding = '5px 14px';
+            div.style.fontSize = '11px';
+            div.innerHTML = '<i class="fas fa-leaf" style="color:#d4af37;"></i> 茶路史诗 · 沉浸叙事 | 地图缩放/拖动即推进剧情';
+            return div;
+        };
+        legendCtrl.addTo(map);
+        
+        console.log("丝路茶语地图已启动，前后按钮正常，多媒体插图集成完毕");
+    })();
+</script>
+</body>
+</html>
