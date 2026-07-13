@@ -1,0 +1,546 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GPS 异常管理 AI</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Inter:wght@400;500;600&display=swap');
+:root{
+  --page-bg:#f5f6f8;--surface:#fff;--surface-2:#fafbfc;--border:#e5e7eb;--border-strong:#d0d3d9;
+  --text-primary:#1f2329;--text-secondary:#646a73;--text-muted:#8f959e;
+  --accent:#3370ff;--accent-hover:#2b5aed;--accent-bg:#eff3ff;
+  --red:#f54a45;--red-bg:#fef1f0;--red-text:#d9342b;
+  --amber:#ff8800;--amber-bg:#fff6e9;--amber-text:#b25e00;
+  --green:#34c724;--green-bg:#eefaf0;--green-text:#1f9d42;
+  --blue:#0967d2;--blue-bg:#e6f5ff;
+  --font:'Noto Sans SC','PingFang SC','Microsoft YaHei',Inter,system-ui,sans-serif;
+  --num:Inter,'Noto Sans SC',system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--page-bg);color:var(--text-primary);font-family:var(--font);font-size:14px;line-height:1.6;-webkit-font-smoothing:antialiased}
+.app{display:flex;min-height:100vh}
+.nav{width:200px;background:var(--surface);border-right:.5px solid var(--border);padding:16px 12px;position:sticky;top:0;height:100vh;flex-shrink:0}
+.brand{display:flex;align-items:center;gap:8px;padding:8px 8px 16px;font-weight:700;font-size:15px}
+.brand .logo{width:28px;height:28px;border-radius:7px;background:var(--accent);display:flex;align-items:center;justify-content:center;color:#fff}
+.nav-item{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:7px;color:var(--text-secondary);cursor:pointer;font-size:14px;margin-bottom:2px}
+.nav-item.active{background:var(--accent-bg);color:var(--accent);font-weight:500}
+.nav-foot{position:absolute;bottom:16px;left:12px;right:12px;font-size:12px;color:var(--text-muted);border-top:.5px solid var(--border);padding-top:12px}
+.main{flex:1;min-width:0}
+.topbar{height:56px;background:var(--surface);border-bottom:.5px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 24px;position:sticky;top:0;z-index:5}
+.topbar h1{font-size:18px;font-weight:500}
+.topbar .sub{font-size:12px;color:var(--text-muted);margin-left:10px;font-weight:400}
+.topbar .right{font-size:13px;color:var(--text-secondary)}
+.view{padding:24px;max-width:1400px;margin:0 auto}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:20px}
+.card{background:var(--surface);border:.5px solid var(--border);border-radius:12px;padding:16px 18px;transition:box-shadow .15s}
+.card:hover{box-shadow:0 2px 12px rgba(31,35,41,.06)}
+.card .k{font-size:13px;color:var(--text-secondary);display:flex;align-items:center;gap:6px}
+.card .v{font-family:var(--num);font-size:26px;font-weight:600;margin-top:6px;letter-spacing:.01em}
+.card .v small{font-size:13px;color:var(--text-muted);font-weight:400;margin-left:4px}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+.dot.red{background:var(--red)}.dot.amber{background:var(--amber)}.dot.green{background:var(--green)}
+
+.tabs{display:flex;background:var(--surface);border:.5px solid var(--border);border-radius:12px 12px 0 0;overflow:hidden;margin-top:20px}
+.tab{padding:12px 22px;cursor:pointer;font-size:14px;color:var(--text-secondary);border-bottom:2px solid transparent;font-weight:500;transition:all .15s}
+.tab:hover{background:var(--surface-2)}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent);background:var(--accent-bg)}
+.tab .count{display:inline-block;background:var(--surface-2);border-radius:10px;padding:1px 8px;font-size:11px;margin-left:6px;color:var(--text-muted);font-weight:400}
+.tab.active .count{background:var(--accent);color:#fff}
+.tab-panel{display:none;background:var(--surface);border:.5px solid var(--border);border-top:none;border-radius:0 0 12px 12px;padding:18px 20px;min-height:400px}
+.tab-panel.active{display:block}
+
+.sec-head{display:flex;align-items:center;justify-content:space-between;margin:0 0 12px}
+.sec-head h2{font-size:16px;font-weight:500}
+.sec-head .hint{font-size:12px;color:var(--text-muted)}
+.panel{background:var(--surface);border:.5px solid var(--border);border-radius:12px;overflow:hidden}
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:880px}
+th{text-align:left;font-size:12px;font-weight:500;color:var(--text-muted);padding:11px 16px;border-bottom:.5px solid var(--border);background:var(--surface-2);white-space:nowrap}
+td{padding:11px 14px;border-bottom:.5px solid var(--border);font-size:13px;vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tbody tr{cursor:pointer;transition:background .12s}
+tbody tr:hover{background:var(--surface-2)}
+.frame{font-family:var(--num);font-weight:500;letter-spacing:.02em;font-size:12px}
+.badge{display:inline-flex;align-items:center;gap:5px;border-radius:5px;padding:2px 9px;font-size:12px;font-weight:500;white-space:nowrap}
+.badge.red{background:var(--red-bg);color:var(--red-text)}
+.badge.amber{background:var(--amber-bg);color:var(--amber-text)}
+.tag{display:inline-block;background:var(--surface-2);border:.5px solid var(--border);border-radius:4px;padding:1px 7px;font-size:11px;color:var(--text-secondary);margin:1px 2px 1px 0}
+.tag.tuqiang{background:#e6f5ff;color:#0967d2;border-color:#a8d3ff}
+.tag.veioo{background:#fff5e6;color:#b25e00;border-color:#ffd9a8}
+.tag.saige{background:#f0e6ff;color:#6422d9;border-color:#d4baff}
+.tag.gamma{background:#e6fff5;color:#1f9d42;border-color:#a8e6c0}
+.tag.atbss{background:#fef1f0;color:#d9342b;border-color:#fbb8b3}
+.tag.primary{background:#fff8e6;color:#c47600;border-color:#ffd24d;font-weight:600;box-shadow:0 0 0 1.5px #c47600}
+
+.legend-row{display:flex;align-items:center;gap:18px;margin:0 0 14px;padding:10px 14px;background:var(--surface-2);border-radius:8px;font-size:12px;color:var(--text-secondary)}
+.legend-row .it{display:inline-flex;align-items:center;gap:6px}
+.legend-row .dot-sm{width:7px;height:7px;border-radius:50%}
+.legend-row .dot-sm.red{background:var(--red)}.legend-row .dot-sm.amber{background:var(--amber)}
+
+.search-box{background:var(--surface);border:.5px solid var(--border);border-radius:8px;padding:8px 12px;font-size:13px;width:100%;outline:none;margin-bottom:12px}
+.search-box:focus{border-color:var(--accent)}
+.footer{text-align:center;color:var(--text-muted);font-size:12px;padding:24px}
+
+.notice{margin:0 0 16px;padding:12px 16px;background:var(--blue-bg);border-left:3px solid var(--blue);border-radius:6px;font-size:13px;color:var(--text-primary);line-height:1.7}
+.notice b{color:var(--blue)}
+
+/* drawer (二级信息面板) */
+.overlay{position:fixed;inset:0;background:rgba(31,35,41,.28);opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}
+.overlay.open{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;right:0;height:100vh;width:480px;max-width:92vw;background:var(--surface);border-left:.5px solid var(--border);box-shadow:-8px 0 32px rgba(31,35,41,.12);transform:translateX(100%);transition:transform .22s cubic-bezier(.22,.61,.36,1);z-index:21;display:flex;flex-direction:column;overflow:hidden}
+.drawer.open{transform:translateX(0)}
+#drawer-content{display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden}
+.drawer-head{padding:18px 20px;border-bottom:.5px solid var(--border);display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-shrink:0;background:var(--surface)}
+.drawer-head .close{cursor:pointer;color:var(--text-muted);padding:4px 8px;border-radius:5px;font-size:18px;line-height:1}
+.drawer-head .close:hover{background:var(--surface-2);color:var(--text-primary)}
+.drawer-body{padding:18px 20px;overflow-y:auto;flex:1;min-height:0}
+.field{display:flex;font-size:13px;padding:5px 0;line-height:1.7}
+.field .lbl{color:var(--text-muted);width:96px;flex-shrink:0}
+.field .val{color:var(--text-primary);flex:1;word-break:break-all}
+.field .val b{font-family:var(--num)}
+.block-title{font-size:12px;color:var(--text-muted);font-weight:500;margin:16px 0 6px;letter-spacing:.03em}
+.ai-box{background:var(--accent-bg);border-left:3px solid var(--accent);border-radius:0 8px 8px 0;padding:10px 12px;font-size:13px;color:#26418f;display:flex;gap:8px;line-height:1.7}
+.rule-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.rule-tag{background:var(--surface-2);border:.5px solid var(--border-strong);border-radius:5px;padding:3px 9px;font-size:12px;color:var(--text-secondary)}
+.rule-tag.gamma{background:#fff8e6;border-color:#ffd24d;color:#c47600;font-weight:600}
+.rule-tag.biz{background:var(--red-bg);border-color:#fbb8b3;color:var(--red-text)}
+
+/* 平台小柱状图 */
+.plat-bars{margin-top:8px;display:flex;flex-direction:column;gap:6px}
+.plat-row{display:flex;align-items:center;gap:8px;font-size:12px}
+.plat-row .nm{width:88px;color:var(--text-secondary);flex-shrink:0}
+.plat-row .track{flex:1;background:var(--surface-2);border-radius:3px;height:14px;overflow:hidden}
+.plat-row .fill{display:block;height:100%;border-radius:3px;background:var(--accent)}
+.plat-row .fill.tuqiang{background:#0967d2}.plat-row .fill.veioo{background:#b25e00}.plat-row .fill.saige{background:#6422d9}.plat-row .fill.gamma{background:#1f9d42}.plat-row .fill.atbss{background:var(--red)}
+.plat-row .n{font-family:var(--num);width:32px;text-align:right;color:var(--text-secondary);font-size:11px}
+
+.risk-pill{display:inline-flex;align-items:center;gap:6px;border-radius:6px;padding:4px 10px;font-size:13px;font-weight:500;font-family:var(--num)}
+.risk-pill.severe{background:var(--red-bg);color:var(--red-text);font-size:16px;padding:6px 12px}
+.risk-pill.warn{background:var(--amber-bg);color:var(--amber-text);font-size:16px;padding:6px 12px}
+.copy-hint{font-size:11px;color:var(--text-muted);margin-top:4px}
+
+.st-foot{padding:12px 20px;border-top:.5px solid var(--border);font-size:12px;color:var(--text-muted);background:var(--surface-2)}
+.st-foot b{color:var(--text-secondary);font-weight:500}
+
+/* 处置按钮（drawer-foot） */
+.drawer-foot{padding:14px 20px;border-top:.5px solid var(--border);display:flex;flex-direction:column;gap:8px;background:var(--surface-2);flex-shrink:0;box-shadow:0 -4px 12px rgba(31,35,41,.04)}
+.btn-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.btn{font-family:var(--font);font-size:13px;border-radius:6px;padding:8px 12px;cursor:pointer;border:.5px solid var(--border-strong);background:var(--surface);color:var(--text-primary);transition:background .15s,transform .05s;display:inline-flex;align-items:center;gap:5px;justify-content:center;font-weight:500;width:100%}
+.btn:hover{background:var(--surface-2)}
+.btn:active{transform:scale(.98)}
+.btn svg{width:14px;height:14px;flex-shrink:0}
+.btn.danger{background:var(--red);color:#fff;border-color:var(--red)}
+.btn.danger:hover{filter:brightness(.94)}
+.btn:disabled{background:var(--surface-2);color:var(--text-muted);border-color:var(--border);cursor:default}
+.human-note{font-size:11px;color:var(--text-muted);display:flex;align-items:center;gap:5px;justify-content:center}
+.human-note svg{width:13px;height:13px;flex-shrink:0}
+.st-now{font-size:14px;font-weight:500;display:flex;align-items:center;gap:6px;margin-top:4px;color:var(--red-text)}
+.st-now.green{color:var(--green-text)}.st-now.amber{color:var(--amber-text)}
+.st-from{font-size:12px;color:var(--text-muted);font-weight:400}
+.st-hint{font-size:12px;color:var(--text-muted);margin-top:5px}
+
+/* toast */
+.toast-wrap{position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:40;display:flex;flex-direction:column;gap:8px;align-items:center}
+.toast{background:#1f2329;color:#fff;font-size:13px;padding:9px 16px;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.18);display:flex;align-items:center;gap:8px;animation:slideDown .25s ease}
+.toast svg{width:16px;height:16px;flex-shrink:0}
+.toast.ok svg{color:#4fd869}.toast.red svg{color:#ff7a75}.toast.amber svg{color:#ffb44d}
+@keyframes slideDown{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:translateY(0)}}
+
+/* 统计 sheet */
+.stats-block{margin-bottom:24px;padding-bottom:20px;border-bottom:.5px solid var(--border)}
+.stats-block:last-child{border-bottom:none}
+.stats-block h3{font-size:14px;font-weight:500;margin-bottom:14px;color:var(--text-primary)}
+.chart{margin:0 4px}
+.bar-row{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:13px}
+.bar-row.sub{padding-left:18px}
+.bar-row .nm{width:140px;color:var(--text-secondary);flex-shrink:0;font-size:12px}
+.bar-row.sub .nm{color:var(--text-muted);font-size:11px;width:120px}
+.bar-track{flex:1;background:var(--surface-2);border-radius:4px;height:18px;overflow:hidden}
+.bar-fill{display:block;height:100%;background:var(--accent);border-radius:4px;transition:width .6s cubic-bezier(.22,.61,.36,1)}
+.bar-fill.red{background:var(--red)}.bar-fill.amber{background:var(--amber)}.bar-fill.gray{background:#8f959e}.bar-fill.muted{background:var(--text-muted)}
+.bar-row .n{font-family:var(--num);width:80px;text-align:right;color:var(--text-secondary);font-size:12px}
+.explain{background:var(--surface-2);border-radius:8px;padding:14px 18px;font-size:13px;line-height:1.9}
+.explain-item{margin:4px 0}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="nav">
+    <div class="brand"><span class="logo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M12 8V4M9 2h6M9 14h.01M15 14h.01"/></svg></span><span>GPS 异常管理</span></div>
+    <div class="nav-item active">GPS 异常 AI</div>
+    <div class="nav-foot">GPS 异常管理 AI<br>2026-07-11 13:48<br>10 预警文件交叉<br>阈值: ≥5 命中</div>
+  </aside>
+  <div class="main">
+    <header class="topbar">
+      <div><h1>GPS 异常管理 AI</h1><span class="sub">10 预警文件交叉命中 · 排除 GPS 监控无异常车辆 · 点击任一行查看二级信息</span></div>
+      <div class="right">数据生成时间：2026-07-11 13:48</div>
+    </header>
+
+    <section class="view">
+      <div class="cards">
+        <div class="card">
+          <div class="k">总数据行</div>
+          <div class="v">9,040<small>行</small></div>
+          <div class="muted" style="margin-top:6px">10 个预警文件合计</div>
+        </div>
+        <div class="card">
+          <div class="k">唯一车架号</div>
+          <div class="v">4,414<small>个</small></div>
+          <div class="muted" style="margin-top:6px">10 个预警文件去重</div>
+        </div>
+        <div class="card">
+          <div class="k"><i class="dot red"></i>高风险信号 (≥5 命中)</div>
+          <div class="v" style="color:var(--red-text)">30<small>个</small></div>
+          <div class="muted" style="margin-top:6px">跨 5+ 预警文件同时出现</div>
+        </div>
+        <div class="card">
+          <div class="k"><i class="dot green"></i>最终输出</div>
+          <div class="v" style="color:var(--green-text)">27<small>个</small></div>
+          <div class="muted" style="margin-top:6px">排除 GPS 监控无异常后</div>
+        </div>
+      </div>
+
+      <div class="notice">
+        <b>业务口径：</b>凡出现在「在库现车匹配GPS异常报表」中的车架号视为<b>GPS监控无异常</b>，从<b>高风险信号车</b>中排除不展示。
+      </div>
+
+      <div class="tabs">
+        <div class="tab active" data-target="tab1">最终输出<span class="count">27</span></div>
+        <div class="tab" data-target="tab2">统计汇总</div>
+      </div>
+
+      <div class="tab-panel active" id="tab1">
+        <div class="sec-head">
+          <h2>高风险信号车（≥5 命中，排除 GPS 监控无异常后）</h2>
+          <span class="hint">点击任一行查看二级信息</span>
+        </div>
+        <div class="legend-row">
+          <span class="it"><i class="dot-sm red"></i>严重 (≥6 命中)</span>
+          <span class="it"><i class="dot-sm amber"></i>高危 (5 命中)</span>
+          <span class="it"><span style="display:inline-block;width:11px;height:11px;background:#fff8e6;border:1.5px solid #c47600;border-radius:3px"></span>首要命中 (伽马·车贷资产监控)</span>
+        </div>
+        <input class="search-box" id="searchBox1" placeholder="搜索车架号或客户名..." onkeyup="filterRows('searchBox1','table1')">
+        <div class="tbl-wrap">
+        <table id="table1">
+          <thead><tr><th>#</th><th>车架号</th><th>客户名称</th><th>命中数</th><th>命中文件 (伽马·车贷资产监控置首)</th></tr></thead>
+          <tbody id="rows1"><tr data-frame="HJRPBGFB0RF191662" onclick="openDrawer('HJRPBGFB0RF191662')"><td>1</td><td class="frame">HJRPBGFB0RF191662</td><td>陈敏 / 陈立前</td><td><span class="badge red"><i class="dot red"></i>严重</span></td><td class="hits-cell"><span class="tag 业务系统">业务系统·还款逾期</span> <span class="tag 纬尔">纬尔·长时间静止</span> <span class="tag 纬尔">纬尔·三址违规</span> <span class="tag 赛格">赛格·三址违规</span> <span class="tag 赛格">赛格·无线离线</span> <span class="tag 赛格">赛格·有线离线</span></td></tr>
+<tr data-frame="LGJE1EE03TN181883" onclick="openDrawer('LGJE1EE03TN181883')"><td>2</td><td class="frame">LGJE1EE03TN181883</td><td>李海军 / 福州众创</td><td><span class="badge red"><i class="dot red"></i>严重</span></td><td class="hits-cell"><span class="tag 伽马 primary">伽马·车贷资产监控</span> <span class="tag 业务系统">业务系统·还款逾期</span> <span class="tag 赛格">赛格·长时间静止</span> <span class="tag 赛格">赛格·三址违规</span> <span class="tag 赛格">赛格·无线离线</span> <span class="tag 赛格">赛格·有线离线</span></td></tr>
+<tr data-frame="LVTDB21B9TDC22316" onclick="openDrawer('LVTDB21B9TDC22316')"><td>3</td><td class="frame">LVTDB21B9TDC22316</td><td>熊贤二 / 福州众创</td><td><span class="badge red"><i class="dot red"></i>严重</span></td><td class="hits-cell"><span class="tag 伽马 primary">伽马·车贷资产监控</span> <span class="tag 纬尔">纬尔·长时间静止</span> <span class="tag 赛格">赛格·长时间静止</span> <span class="tag 赛格">赛格·三址违规</span> <span class="tag 赛格">赛格·无线离线</span> <span class="tag 赛格">赛格·有线离线</span></td></tr>
+<tr data-frame="LB378SRZ6SG164146" onclick="openDrawer('LB378SRZ6SG164146')"><td>4</td><td class="frame">LB378SRZ6SG164146</td><td>林杨 / 福州众创</td><td><span class="badge amber"><i class="dot amber"></i>高危</span></td><td class="hits-cell"><span class="tag 伽马 primary">伽马·车贷资产监控</span> <span class="tag 业务系统">业务系统·还款逾期</span> <span class="tag 赛格">赛格·三址违规</span> <span class="tag 赛格">赛格·无线离线</span> <span class="tag 赛格">赛格·有线离线</span></td></tr>
+<tr data-frame="LB378SRZ7SG509328" onclick="openDrawer('LB378SRZ7SG509328')"><td>5</td><td class="frame">LB378SRZ7SG509328</td><td>福州众创 / 谭昆</td><td><span class="badge amber"><i class="dot amber"></i>高危</span></td><td class="hits-cell"><span class="tag 伽马 primary">伽马·车贷资产监控</span> <span class="tag 赛格">赛格·长时间静止</span> <span class="tag 赛格">赛格·三址违规</span> <span class="tag 赛格">赛格·无线离线</span> <span class="tag 赛格">赛格·有线离线</span></td></tr>
+<tr data-frame="LB378SRZ8SG146702" onclick="openDrawer('LB378SRZ8SG146702')"><td>6</td><td class="frame">LB378SRZ8SG146702</td><td>石宸滔 / 福州众创</td><td><span class="badge amber"><i class="dot amber"></i>高危</span></td><td class="hits-cell"><span class="tag 伽马 primary">伽马·车贷资产监控</span> <span class="tag 业务系统">业务系统·还款逾期</span> <span class="tag 赛格">赛格·三址违规</span> <span class="tag 赛格">赛格·无线离线</span> <span class="tag 赛格">赛格·有线离线</span></td></tr>
+<tr data-frame="LC0C76C45S4661891" onclick="openDrawer('LC0C76C45S4661891')"><td>7</td><td class="frame">LC0C76C45S4661891</td><td>562161210083 / 余道飚 / 福州众创</td><td><span class="badge amber"><i class="dot amber"></i>高危</span></td><td class="hits-cell"><span class="tag 伽马 primary">伽马·车贷资产监控</span> <span class="tag 赛格">赛格·长时间静止</span> <span class="tag 赛格">赛格·三址违规</span> <span class="tag 赛格">赛格·无线离线</span> <span class="tag 赛格">赛格·有线离线</span></td></tr>
+<tr data-frame="LDP43A966SS119419" onclick="openDrawer('LDP43A966SS119419')"><td>8</td><td class="frame">LDP43A966SS119419</td><td>张平 / 福州众创</td><td><span class="badge amber"><i class="dot amber"></i>高危</span></td><td class="hits-cell"><span class="tag 伽马 primary">伽马·车贷资产监控</span> <span class="tag 业务系统">业务系统·还款逾期</span> <span class="tag 赛格">赛格·三址违规</span> <span class="tag 赛格">赛格·无线离线</span> <span class="tag 赛格">赛格·有线离线</span></td></tr>
+<tr data-frame="LDP45B964TG542004" onclick="openDrawer('LDP45B964TG542004')"><td>9</td><td class="frame">LDP45B964TG542004</td><td>福州众创 / 罗文勇</td><td><span class="badge amber"><i class="dot amber"></i>高危</span></td><td class="hits-cell"><span class="tag 伽马 primary">伽马·车贷资产监控</span> <span class="tag 业务系统">业务系统·还款逾期</span> <span class="tag 赛格">赛格·三址违规</span> <span class="tag 赛格">赛格·无线离线</span> <span class="tag 赛格">赛格·有线离线</span></td></tr>
+<tr data-frame="LDP45B96XTG545974" onclick="openDrawer('LDP45B96XTG545974')"><td>10</td><td class="frame">LDP45B96XTG545974</td><td>张秀锁 / 福州众创</td><td><span class="badge amber"><i class="dot amber"></i>高危</span></td><td class="hits-cell"><span class="tag 伽马 primary">伽马·车贷资产监控</span> <span class="tag 业务系统">业务系统·还款逾期</span> <span class="tag 赛格">赛格·三址违规</span> <span class="tag 赛格">赛格·无线离线</span> <span class="tag 赛格">赛格·有线离线</span></td></tr>
+<tr data-frame="LFP83ACE8R1D23388" onclick="openDrawer('LFP83ACE8R1D23388')"><td>11</td><td class="frame">LFP83ACE8R1D23388</td><td>福州众创 / 罗丽丽 / 郭丽 / 陈强</td><td><span class="badge amber"><i class="dot amber"></i>高危</span></td><td class="hits-cell"><span class="tag 伽马 primary">伽马·车贷资产监控</span> <span class="tag 业务系统">业务系统·还款逾期</span> <span class="tag 赛格">赛格·三址违规</span> <span class="tag 赛格">赛格·无线离线</span> <span class="tag 赛格">赛格·有线离线</span></td></tr>
+<tr data-frame="LGJE1EE08TM543244" onclick="openDrawer('LGJE1EE08TM543244')"><td>12</td><td class="frame">LGJE1EE08TM543244</td><td>代峰 / 福州众创</td><td><span class="badge amber"><i class="dot amber"></i>高危</span></td><td class="hits-cell"><span class="tag 伽马 primary">伽马·车贷资产监控</span> <span class="tag 业务系统">业务系统·还款逾期</span> <span class="tag 赛格">赛格·三址违规</span> <span class="tag 赛格">赛格·无线离线</span> <span class="tag 赛格">赛格·有线离线</span></td></tr>
+<tr data-frame="LMXD14BF3TZ367329" onclick="openDrawer('LMXD14BF3TZ367329')"><td>13</td><td class="frame">LMXD14BF3TZ367329</td><td>周灵子 / 福州众创</td><td><span class="badge amber"><i class="dot amber"></i>高危</span></td><td class="hits-cell"><span class="tag 伽马 primary">伽马·车贷资产监控</span> <span class="tag 业务系统">业务系统·还款逾期</span> <span class="tag 赛格">赛格·三址违规</span> <span class="tag 赛格">赛格·无线离线</span> <span class="tag 赛格">赛格·有线离线</span></td></tr>
+<tr data-frame="LNNBBDEE7TH025553" onclick="openDrawer('LNNBBDEE7TH025553')"><td>14</td><td class="frame">LNNBBDEE7TH025553</td><td>司家豪 / 张清</td><td><span class="badge amber"><i class="dot amber"></i>高危</span></td><td class="hits-cell"><span class="tag 业务系统">业务系统·还款逾期</span> <span class="tag 赛格">赛格·长时间静止</span> <span class="tag 赛格">赛格·三址违规</span> <span class="tag 赛格">赛格·无线离线</span> <span class="tag 赛格">赛格·有线离线</span></td></tr>
+<tr data-frame="LNNBBDFH3TH041094" onclick="openDrawer('LNNBBDFH3TH041094')"><td>15</td><td class="frame">LNNBBDFH3TH041094</td><td>福州众创 / 陈亚钟</td><td><span class="badge amber"><i class="dot amber"></i>高危</span></td><td class="hits-cell"><span class="tag 伽马 primary">伽马·车贷资产监控</span> <span class="tag 业务系统">业务系统·还款逾期</span> <span class="tag 赛格">赛格·三址违规</span> <span class="tag 赛格">赛格·无线离线</span> <span class="tag 赛格">赛格·有线离线</span></td></tr>
+<tr data-frame="LNNBBDFH4TH041086" onclick="openDrawer('LNNBBDFH4TH041086')"><td>16</td><td class="frame">LNNBBDFH4TH041086</td><td>562161210163 / 福州众创 / 黄少聪</td><td><span class="badge amber"><i class="dot amber"></i>高危</span></td><td class="hits-cell"><span class="tag 伽马 primary">伽马·车贷资产监控</span> <span class="tag 业务系统">业务系统·还款逾期</span> <span class="tag 赛格">赛格·三址违规</span> <span class="tag 赛格">赛格·无线离线</span> <span class="tag 赛格">赛格·有线离线</span></td></tr>
+<tr data-frame="LNNBDDEY0SDN15195" onclick="openDrawer('LNNBDDEY0SDN15195')"><td>17</td><td class="frame">LNNBDDEY0SDN15195</td><td>杨少武 / 福州众创</td><td><span class="badge amber"><i class="dot amber"></i>高危</span></td><td class="hits-cell"><span class="tag 伽马 primary">伽马·车贷资产监控</span> <span class="tag 业务系统">业务系统·还款逾期</span> <span class="tag 赛格">赛格·三址违规</span> <span class="tag 赛格">赛格·无线离线</span> <span class="tag 赛格">赛格·有线离线</span></td></tr>
+<tr data-frame="LS4ASE2E4RB411117" onclick="openDrawer('LS4ASE2E4RB411117')"><td>18</td><td class="frame">LS4ASE2E4RB411117</td><td>任贤超 / 赵文达</td><td><span class="badge amber"><i class="dot amber"></i>高危</span></td><td class="hits-cell"><span class="tag 业务系统">业务系统·还款逾期</span> <span class="tag 纬尔">纬尔·长时间静止</span> <span class="tag 纬尔">纬尔·三址违规</span> <span class="tag 赛格">赛格·三址违规</span> <span class="tag 赛格">赛格·有线离线</span></td></tr>
+<tr data-frame="LS5A2DKE3TA201692" onclick="openDrawer('LS5A2DKE3TA201692')"><td>19</td><td class="frame">LS5A2DKE3TA201692</td><td>甘小龙 / 福州众创</td><td><span class="badge amber"><i class="dot amber"></i>高危</span></td><td class="hits-cell"><span class="tag 伽马 primary">伽马·车贷资产监控</span> <span class="tag 业务系统">业务系统·还款逾期</span> <span class="tag 赛格">赛格·三址违规</span> <span class="tag 赛格">赛格·无线离线</span> <span class="tag 赛格">赛格·有线离线</span></td></tr>
+<tr data-frame="LS6C3E0P0TK511336" onclick="openDrawer('LS6C3E0P0TK511336')"><td>20</td><td class="frame">LS6C3E0P0TK511336</td><td>朱红 / 福州众创</td><td><span class="badge amber"><i class="dot amber"></i>高危</span></td><td class="hits-cell"><span class="tag 伽马 primary">伽马·车贷资产监控</span> <span class="tag 业务系统">业务系统·还款逾期</span> <span class="tag 赛格">赛格·三址违规</span> <span class="tag 赛格">赛格·无线离线</span> <span class="tag 赛格">赛格·有线离线</span></td></tr>
+<tr data-frame="LSJA36U93TG085384" onclick="openDrawer('LSJA36U93TG085384')"><td>21</td><td class="frame">LSJA36U93TG085384</td><td>尹荣亮 / 福州众创</td><td><span class="badge amber"><i class="dot amber"></i>高危</span></td><td class="hits-cell"><span class="tag 伽马 primary">伽马·车贷资产监控</span> <span class="tag 业务系统">业务系统·还款逾期</span> <span class="tag 赛格">赛格·三址违规</span> <span class="tag 赛格">赛格·无线离线</span> <span class="tag 赛格">赛格·有线离线</span></td></tr>
+<tr data-frame="LVTDB21B0SD594221" onclick="openDrawer('LVTDB21B0SD594221')"><td>22</td><td class="frame">LVTDB21B0SD594221</td><td>杨飞飞 / 福州众创</td><td><span class="badge amber"><i class="dot amber"></i>高危</span></td><td class="hits-cell"><span class="tag 伽马 primary">伽马·车贷资产监控</span> <span class="tag 赛格">赛格·长时间静止</span> <span class="tag 赛格">赛格·三址违规</span> <span class="tag 赛格">赛格·无线离线</span> <span class="tag 赛格">赛格·有线离线</span></td></tr>
+<tr data-frame="LVTDB21B1SH245951" onclick="openDrawer('LVTDB21B1SH245951')"><td>23</td><td class="frame">LVTDB21B1SH245951</td><td>吴朝亮 / 福州众创</td><td><span class="badge amber"><i class="dot amber"></i>高危</span></td><td class="hits-cell"><span class="tag 伽马 primary">伽马·车贷资产监控</span> <span class="tag 赛格">赛格·长时间静止</span> <span class="tag 赛格">赛格·三址违规</span> <span class="tag 赛格">赛格·无线离线</span> <span class="tag 赛格">赛格·有线离线</span></td></tr>
+<tr data-frame="LVTDB21B3TDC09674" onclick="openDrawer('LVTDB21B3TDC09674')"><td>24</td><td class="frame">LVTDB21B3TDC09674</td><td>代后来 / 福州众创</td><td><span class="badge amber"><i class="dot amber"></i>高危</span></td><td class="hits-cell"><span class="tag 伽马 primary">伽马·车贷资产监控</span> <span class="tag 赛格">赛格·长时间静止</span> <span class="tag 赛格">赛格·三址违规</span> <span class="tag 赛格">赛格·无线离线</span> <span class="tag 赛格">赛格·有线离线</span></td></tr>
+<tr data-frame="LVTDB21B4SH151885" onclick="openDrawer('LVTDB21B4SH151885')"><td>25</td><td class="frame">LVTDB21B4SH151885</td><td>周林权 / 浙J13EN0 / 陈雪强</td><td><span class="badge amber"><i class="dot amber"></i>高危</span></td><td class="hits-cell"><span class="tag 业务系统">业务系统·还款逾期</span> <span class="tag 纬尔">纬尔·三址违规</span> <span class="tag 赛格">赛格·三址违规</span> <span class="tag 赛格">赛格·无线离线</span> <span class="tag 赛格">赛格·有线离线</span></td></tr>
+<tr data-frame="LVTDB21B6TH038683" onclick="openDrawer('LVTDB21B6TH038683')"><td>26</td><td class="frame">LVTDB21B6TH038683</td><td>白建立 / 福州众创</td><td><span class="badge amber"><i class="dot amber"></i>高危</span></td><td class="hits-cell"><span class="tag 伽马 primary">伽马·车贷资产监控</span> <span class="tag 赛格">赛格·长时间静止</span> <span class="tag 赛格">赛格·三址违规</span> <span class="tag 赛格">赛格·无线离线</span> <span class="tag 赛格">赛格·有线离线</span></td></tr>
+<tr data-frame="LVTDB21B9SH222742" onclick="openDrawer('LVTDB21B9SH222742')"><td>27</td><td class="frame">LVTDB21B9SH222742</td><td>田永</td><td><span class="badge amber"><i class="dot amber"></i>高危</span></td><td class="hits-cell"><span class="tag 业务系统">业务系统·还款逾期</span> <span class="tag 赛格">赛格·长时间静止</span> <span class="tag 赛格">赛格·三址违规</span> <span class="tag 赛格">赛格·无线离线</span> <span class="tag 赛格">赛格·有线离线</span></td></tr></tbody>
+        </table>
+        </div>
+        <div class="muted" style="margin-top:12px">共 27 个高风险信号车架号（≥5 命中，排除 GPS 监控无异常车辆）</div>
+      </div>
+
+      <div class="tab-panel" id="tab2">
+        <div class="sec-head">
+          <h2>统计汇总</h2>
+          <span class="hint">数据规模 / 命中率 / 平台分布</span>
+        </div>
+        <div class="stats-block">
+<h3>命中文件数分布（10 个预警文件）</h3>
+<div class="chart">
+<div class="bar-row"><span class="nm">6 文件命中</span><span class="bar-track"><span class="bar-fill red" style="width:0%"></span></span><span class="n">3 个</span></div>
+<div class="bar-row"><span class="nm">5 文件命中</span><span class="bar-track"><span class="bar-fill amber" style="width:1%"></span></span><span class="n">27 个</span></div>
+<div class="bar-row"><span class="nm">4 文件命中</span><span class="bar-track"><span class="bar-fill gray" style="width:13%"></span></span><span class="n">354 个</span></div>
+<div class="bar-row"><span class="nm">3 文件命中</span><span class="bar-track"><span class="bar-fill gray" style="width:22%"></span></span><span class="n">562 个</span></div>
+<div class="bar-row"><span class="nm">2 文件命中</span><span class="bar-track"><span class="bar-fill gray" style="width:36%"></span></span><span class="n">932 个</span></div>
+<div class="bar-row"><span class="nm">1 文件命中</span><span class="bar-track"><span class="bar-fill gray" style="width:100%"></span></span><span class="n">2536 个</span></div>
+</div>
+</div>
+<div class="stats-block">
+<h3>各平台数据量</h3>
+<div class="chart">
+<div class="bar-row"><span class="nm">途强</span><span class="bar-track"><span class="bar-fill" style="width:100%"></span></span><span class="n">245 车架号</span></div>
+<div class="bar-row sub"><span class="nm">途强·长时间静止</span><span class="bar-track"><span class="bar-fill muted" style="width:82%"></span></span><span class="n">203</span></div>
+<div class="bar-row sub"><span class="nm">途强·有线离线告警</span><span class="bar-track"><span class="bar-fill muted" style="width:17%"></span></span><span class="n">42</span></div>
+<div class="bar-row"><span class="nm">纬尔</span><span class="bar-track"><span class="bar-fill" style="width:100%"></span></span><span class="n">704 车架号</span></div>
+<div class="bar-row sub"><span class="nm">纬尔·长时间静止</span><span class="bar-track"><span class="bar-fill muted" style="width:92%"></span></span><span class="n">650</span></div>
+<div class="bar-row sub"><span class="nm">纬尔·三址违规</span><span class="bar-track"><span class="bar-fill muted" style="width:7%"></span></span><span class="n">54</span></div>
+<div class="bar-row"><span class="nm">赛格</span><span class="bar-track"><span class="bar-fill" style="width:100%"></span></span><span class="n">3955 车架号</span></div>
+<div class="bar-row sub"><span class="nm">赛格·长时间静止</span><span class="bar-track"><span class="bar-fill muted" style="width:2%"></span></span><span class="n">105</span></div>
+<div class="bar-row sub"><span class="nm">赛格·三址违规</span><span class="bar-track"><span class="bar-fill muted" style="width:18%"></span></span><span class="n">724</span></div>
+<div class="bar-row sub"><span class="nm">赛格·无线离线</span><span class="bar-track"><span class="bar-fill muted" style="width:40%"></span></span><span class="n">1598</span></div>
+<div class="bar-row sub"><span class="nm">赛格·有线离线</span><span class="bar-track"><span class="bar-fill muted" style="width:38%"></span></span><span class="n">1528</span></div>
+<div class="bar-row"><span class="nm">伽马</span><span class="bar-track"><span class="bar-fill" style="width:100%"></span></span><span class="n">667 车架号</span></div>
+<div class="bar-row sub"><span class="nm">伽马·车贷资产监控</span><span class="bar-track"><span class="bar-fill muted" style="width:100%"></span></span><span class="n">667</span></div>
+<div class="bar-row"><span class="nm">业务系统</span><span class="bar-track"><span class="bar-fill" style="width:100%"></span></span><span class="n">3469 车架号</span></div>
+<div class="bar-row sub"><span class="nm">业务系统·还款逾期</span><span class="bar-track"><span class="bar-fill muted" style="width:100%"></span></span><span class="n">3469</span></div>
+</div>
+</div>
+<div class="stats-block">
+<h3>业务口径说明</h3>
+<div class="explain">
+<div class="explain-item"><b>数据来源：</b>10 个预警报表（途强 / 纬尔 / 赛格 / 伽马·车贷资产监控 / 业务系统·还款逾期）的车架号交叉命中</div>
+<div class="explain-item"><b>高风险信号阈值：</b>≥5 命中（10 预警文件交叉），共 <b>30</b> 个</div>
+<div class="explain-item"><b>排除规则：</b>凡出现在「在库现车匹配GPS异常报表」中的车架号视为<b>GPS监控无异常</b>，<b>从高风险信号车中排除不展示</b></div>
+<div class="explain-item"><b>最终输出：</b><b style="color:var(--red-text)">27</b> 个高风险信号车（点击任一行查看二级信息）</div>
+</div>
+</div>
+      </div>
+
+      <div class="footer">GPS 异常管理 AI · 单文件 HTML 看板 · 阈值 ≥5 命中 · 数据来自 10 个预警 xlsx + 1 个 GPS 监控无异常车辆清单</div>
+    </section>
+  </div>
+</div>
+
+<div class="overlay" id="overlay" onclick="closeDrawer()"></div>
+<aside class="drawer" id="drawer">
+  <div id="drawer-content"></div>
+</aside>
+<div class="toast-wrap" id="toasts"></div>
+
+<script>
+const CAR_DATA = {"HJRPBGFB0RF191662":{"frame":"HJRPBGFB0RF191662","customer":"陈敏 / 陈立前","hits":["业务系统·还款逾期","纬尔·长时间静止","纬尔·三址违规","赛格·三址违规","赛格·无线离线","赛格·有线离线"],"status":"待确认下单","submitted":false,"hit_count":6,"is_severe":true,"has_gamma":false,"has_biz":true,"platforms":{"途强":0,"纬尔":2,"赛格":3,"伽马":0,"业务系统":1},"narrative":"该车被 <b>6 个</b>预警文件同时命中，含 <b>业务系统·还款逾期</b>（业务信号）。<b style=\"color:var(--red-text)\">跨平台报警密集，业务风险高，建议优先处理</b>。"},"LGJE1EE03TN181883":{"frame":"LGJE1EE03TN181883","customer":"李海军 / 福州众创","hits":["伽马·车贷资产监控","业务系统·还款逾期","赛格·长时间静止","赛格·三址违规","赛格·无线离线","赛格·有线离线"],"status":"待确认下单","submitted":false,"hit_count":6,"is_severe":true,"has_gamma":true,"has_biz":true,"platforms":{"途强":0,"纬尔":0,"赛格":4,"伽马":1,"业务系统":1},"narrative":"该车被 <b>6 个</b>预警文件同时命中，含 <b>伽马·车贷资产监控</b>（金融信号），含 <b>业务系统·还款逾期</b>（业务信号）。<b style=\"color:var(--red-text)\">跨平台报警密集，业务风险高，建议优先处理</b>。"},"LVTDB21B9TDC22316":{"frame":"LVTDB21B9TDC22316","customer":"熊贤二 / 福州众创","hits":["伽马·车贷资产监控","纬尔·长时间静止","赛格·长时间静止","赛格·三址违规","赛格·无线离线","赛格·有线离线"],"status":"待确认下单","submitted":false,"hit_count":6,"is_severe":true,"has_gamma":true,"has_biz":false,"platforms":{"途强":0,"纬尔":1,"赛格":4,"伽马":1,"业务系统":0},"narrative":"该车被 <b>6 个</b>预警文件同时命中，含 <b>伽马·车贷资产监控</b>（金融信号）。<b style=\"color:var(--red-text)\">跨平台报警密集，业务风险高，建议优先处理</b>。"},"LB378SRZ6SG164146":{"frame":"LB378SRZ6SG164146","customer":"林杨 / 福州众创","hits":["伽马·车贷资产监控","业务系统·还款逾期","赛格·三址违规","赛格·无线离线","赛格·有线离线"],"status":"待确认下单","submitted":false,"hit_count":5,"is_severe":false,"has_gamma":true,"has_biz":true,"platforms":{"途强":0,"纬尔":0,"赛格":3,"伽马":1,"业务系统":1},"narrative":"该车被 <b>5 个</b>预警文件同时命中，含 <b>伽马·车贷资产监控</b>（金融信号），含 <b>业务系统·还款逾期</b>（业务信号）。跨 5 个预警文件同时报警，建议核查车辆状态与客户联系情况。"},"LB378SRZ7SG509328":{"frame":"LB378SRZ7SG509328","customer":"福州众创 / 谭昆","hits":["伽马·车贷资产监控","赛格·长时间静止","赛格·三址违规","赛格·无线离线","赛格·有线离线"],"status":"待确认下单","submitted":false,"hit_count":5,"is_severe":false,"has_gamma":true,"has_biz":false,"platforms":{"途强":0,"纬尔":0,"赛格":4,"伽马":1,"业务系统":0},"narrative":"该车被 <b>5 个</b>预警文件同时命中，含 <b>伽马·车贷资产监控</b>（金融信号）。跨 5 个预警文件同时报警，建议核查车辆状态与客户联系情况。"},"LB378SRZ8SG146702":{"frame":"LB378SRZ8SG146702","customer":"石宸滔 / 福州众创","hits":["伽马·车贷资产监控","业务系统·还款逾期","赛格·三址违规","赛格·无线离线","赛格·有线离线"],"status":"待确认下单","submitted":false,"hit_count":5,"is_severe":false,"has_gamma":true,"has_biz":true,"platforms":{"途强":0,"纬尔":0,"赛格":3,"伽马":1,"业务系统":1},"narrative":"该车被 <b>5 个</b>预警文件同时命中，含 <b>伽马·车贷资产监控</b>（金融信号），含 <b>业务系统·还款逾期</b>（业务信号）。跨 5 个预警文件同时报警，建议核查车辆状态与客户联系情况。"},"LC0C76C45S4661891":{"frame":"LC0C76C45S4661891","customer":"562161210083 / 余道飚 / 福州众创","hits":["伽马·车贷资产监控","赛格·长时间静止","赛格·三址违规","赛格·无线离线","赛格·有线离线"],"status":"待确认下单","submitted":false,"hit_count":5,"is_severe":false,"has_gamma":true,"has_biz":false,"platforms":{"途强":0,"纬尔":0,"赛格":4,"伽马":1,"业务系统":0},"narrative":"该车被 <b>5 个</b>预警文件同时命中，含 <b>伽马·车贷资产监控</b>（金融信号）。跨 5 个预警文件同时报警，建议核查车辆状态与客户联系情况。"},"LDP43A966SS119419":{"frame":"LDP43A966SS119419","customer":"张平 / 福州众创","hits":["伽马·车贷资产监控","业务系统·还款逾期","赛格·三址违规","赛格·无线离线","赛格·有线离线"],"status":"待确认下单","submitted":false,"hit_count":5,"is_severe":false,"has_gamma":true,"has_biz":true,"platforms":{"途强":0,"纬尔":0,"赛格":3,"伽马":1,"业务系统":1},"narrative":"该车被 <b>5 个</b>预警文件同时命中，含 <b>伽马·车贷资产监控</b>（金融信号），含 <b>业务系统·还款逾期</b>（业务信号）。跨 5 个预警文件同时报警，建议核查车辆状态与客户联系情况。"},"LDP45B964TG542004":{"frame":"LDP45B964TG542004","customer":"福州众创 / 罗文勇","hits":["伽马·车贷资产监控","业务系统·还款逾期","赛格·三址违规","赛格·无线离线","赛格·有线离线"],"status":"待确认下单","submitted":false,"hit_count":5,"is_severe":false,"has_gamma":true,"has_biz":true,"platforms":{"途强":0,"纬尔":0,"赛格":3,"伽马":1,"业务系统":1},"narrative":"该车被 <b>5 个</b>预警文件同时命中，含 <b>伽马·车贷资产监控</b>（金融信号），含 <b>业务系统·还款逾期</b>（业务信号）。跨 5 个预警文件同时报警，建议核查车辆状态与客户联系情况。"},"LDP45B96XTG545974":{"frame":"LDP45B96XTG545974","customer":"张秀锁 / 福州众创","hits":["伽马·车贷资产监控","业务系统·还款逾期","赛格·三址违规","赛格·无线离线","赛格·有线离线"],"status":"待确认下单","submitted":false,"hit_count":5,"is_severe":false,"has_gamma":true,"has_biz":true,"platforms":{"途强":0,"纬尔":0,"赛格":3,"伽马":1,"业务系统":1},"narrative":"该车被 <b>5 个</b>预警文件同时命中，含 <b>伽马·车贷资产监控</b>（金融信号），含 <b>业务系统·还款逾期</b>（业务信号）。跨 5 个预警文件同时报警，建议核查车辆状态与客户联系情况。"},"LFP83ACE8R1D23388":{"frame":"LFP83ACE8R1D23388","customer":"福州众创 / 罗丽丽 / 郭丽 / 陈强","hits":["伽马·车贷资产监控","业务系统·还款逾期","赛格·三址违规","赛格·无线离线","赛格·有线离线"],"status":"待确认下单","submitted":false,"hit_count":5,"is_severe":false,"has_gamma":true,"has_biz":true,"platforms":{"途强":0,"纬尔":0,"赛格":3,"伽马":1,"业务系统":1},"narrative":"该车被 <b>5 个</b>预警文件同时命中，含 <b>伽马·车贷资产监控</b>（金融信号），含 <b>业务系统·还款逾期</b>（业务信号）。跨 5 个预警文件同时报警，建议核查车辆状态与客户联系情况。"},"LGJE1EE08TM543244":{"frame":"LGJE1EE08TM543244","customer":"代峰 / 福州众创","hits":["伽马·车贷资产监控","业务系统·还款逾期","赛格·三址违规","赛格·无线离线","赛格·有线离线"],"status":"待确认下单","submitted":false,"hit_count":5,"is_severe":false,"has_gamma":true,"has_biz":true,"platforms":{"途强":0,"纬尔":0,"赛格":3,"伽马":1,"业务系统":1},"narrative":"该车被 <b>5 个</b>预警文件同时命中，含 <b>伽马·车贷资产监控</b>（金融信号），含 <b>业务系统·还款逾期</b>（业务信号）。跨 5 个预警文件同时报警，建议核查车辆状态与客户联系情况。"},"LMXD14BF3TZ367329":{"frame":"LMXD14BF3TZ367329","customer":"周灵子 / 福州众创","hits":["伽马·车贷资产监控","业务系统·还款逾期","赛格·三址违规","赛格·无线离线","赛格·有线离线"],"status":"待确认下单","submitted":false,"hit_count":5,"is_severe":false,"has_gamma":true,"has_biz":true,"platforms":{"途强":0,"纬尔":0,"赛格":3,"伽马":1,"业务系统":1},"narrative":"该车被 <b>5 个</b>预警文件同时命中，含 <b>伽马·车贷资产监控</b>（金融信号），含 <b>业务系统·还款逾期</b>（业务信号）。跨 5 个预警文件同时报警，建议核查车辆状态与客户联系情况。"},"LNNBBDEE7TH025553":{"frame":"LNNBBDEE7TH025553","customer":"司家豪 / 张清","hits":["业务系统·还款逾期","赛格·长时间静止","赛格·三址违规","赛格·无线离线","赛格·有线离线"],"status":"待确认下单","submitted":false,"hit_count":5,"is_severe":false,"has_gamma":false,"has_biz":true,"platforms":{"途强":0,"纬尔":0,"赛格":4,"伽马":0,"业务系统":1},"narrative":"该车被 <b>5 个</b>预警文件同时命中，含 <b>业务系统·还款逾期</b>（业务信号）。跨 5 个预警文件同时报警，建议核查车辆状态与客户联系情况。"},"LNNBBDFH3TH041094":{"frame":"LNNBBDFH3TH041094","customer":"福州众创 / 陈亚钟","hits":["伽马·车贷资产监控","业务系统·还款逾期","赛格·三址违规","赛格·无线离线","赛格·有线离线"],"status":"待确认下单","submitted":false,"hit_count":5,"is_severe":false,"has_gamma":true,"has_biz":true,"platforms":{"途强":0,"纬尔":0,"赛格":3,"伽马":1,"业务系统":1},"narrative":"该车被 <b>5 个</b>预警文件同时命中，含 <b>伽马·车贷资产监控</b>（金融信号），含 <b>业务系统·还款逾期</b>（业务信号）。跨 5 个预警文件同时报警，建议核查车辆状态与客户联系情况。"},"LNNBBDFH4TH041086":{"frame":"LNNBBDFH4TH041086","customer":"562161210163 / 福州众创 / 黄少聪","hits":["伽马·车贷资产监控","业务系统·还款逾期","赛格·三址违规","赛格·无线离线","赛格·有线离线"],"status":"待确认下单","submitted":false,"hit_count":5,"is_severe":false,"has_gamma":true,"has_biz":true,"platforms":{"途强":0,"纬尔":0,"赛格":3,"伽马":1,"业务系统":1},"narrative":"该车被 <b>5 个</b>预警文件同时命中，含 <b>伽马·车贷资产监控</b>（金融信号），含 <b>业务系统·还款逾期</b>（业务信号）。跨 5 个预警文件同时报警，建议核查车辆状态与客户联系情况。"},"LNNBDDEY0SDN15195":{"frame":"LNNBDDEY0SDN15195","customer":"杨少武 / 福州众创","hits":["伽马·车贷资产监控","业务系统·还款逾期","赛格·三址违规","赛格·无线离线","赛格·有线离线"],"status":"待确认下单","submitted":false,"hit_count":5,"is_severe":false,"has_gamma":true,"has_biz":true,"platforms":{"途强":0,"纬尔":0,"赛格":3,"伽马":1,"业务系统":1},"narrative":"该车被 <b>5 个</b>预警文件同时命中，含 <b>伽马·车贷资产监控</b>（金融信号），含 <b>业务系统·还款逾期</b>（业务信号）。跨 5 个预警文件同时报警，建议核查车辆状态与客户联系情况。"},"LS4ASE2E4RB411117":{"frame":"LS4ASE2E4RB411117","customer":"任贤超 / 赵文达","hits":["业务系统·还款逾期","纬尔·长时间静止","纬尔·三址违规","赛格·三址违规","赛格·有线离线"],"status":"待确认下单","submitted":false,"hit_count":5,"is_severe":false,"has_gamma":false,"has_biz":true,"platforms":{"途强":0,"纬尔":2,"赛格":2,"伽马":0,"业务系统":1},"narrative":"该车被 <b>5 个</b>预警文件同时命中，含 <b>业务系统·还款逾期</b>（业务信号）。跨 5 个预警文件同时报警，建议核查车辆状态与客户联系情况。"},"LS5A2DKE3TA201692":{"frame":"LS5A2DKE3TA201692","customer":"甘小龙 / 福州众创","hits":["伽马·车贷资产监控","业务系统·还款逾期","赛格·三址违规","赛格·无线离线","赛格·有线离线"],"status":"待确认下单","submitted":false,"hit_count":5,"is_severe":false,"has_gamma":true,"has_biz":true,"platforms":{"途强":0,"纬尔":0,"赛格":3,"伽马":1,"业务系统":1},"narrative":"该车被 <b>5 个</b>预警文件同时命中，含 <b>伽马·车贷资产监控</b>（金融信号），含 <b>业务系统·还款逾期</b>（业务信号）。跨 5 个预警文件同时报警，建议核查车辆状态与客户联系情况。"},"LS6C3E0P0TK511336":{"frame":"LS6C3E0P0TK511336","customer":"朱红 / 福州众创","hits":["伽马·车贷资产监控","业务系统·还款逾期","赛格·三址违规","赛格·无线离线","赛格·有线离线"],"status":"待确认下单","submitted":false,"hit_count":5,"is_severe":false,"has_gamma":true,"has_biz":true,"platforms":{"途强":0,"纬尔":0,"赛格":3,"伽马":1,"业务系统":1},"narrative":"该车被 <b>5 个</b>预警文件同时命中，含 <b>伽马·车贷资产监控</b>（金融信号），含 <b>业务系统·还款逾期</b>（业务信号）。跨 5 个预警文件同时报警，建议核查车辆状态与客户联系情况。"},"LSJA36U93TG085384":{"frame":"LSJA36U93TG085384","customer":"尹荣亮 / 福州众创","hits":["伽马·车贷资产监控","业务系统·还款逾期","赛格·三址违规","赛格·无线离线","赛格·有线离线"],"status":"待确认下单","submitted":false,"hit_count":5,"is_severe":false,"has_gamma":true,"has_biz":true,"platforms":{"途强":0,"纬尔":0,"赛格":3,"伽马":1,"业务系统":1},"narrative":"该车被 <b>5 个</b>预警文件同时命中，含 <b>伽马·车贷资产监控</b>（金融信号），含 <b>业务系统·还款逾期</b>（业务信号）。跨 5 个预警文件同时报警，建议核查车辆状态与客户联系情况。"},"LVTDB21B0SD594221":{"frame":"LVTDB21B0SD594221","customer":"杨飞飞 / 福州众创","hits":["伽马·车贷资产监控","赛格·长时间静止","赛格·三址违规","赛格·无线离线","赛格·有线离线"],"status":"待确认下单","submitted":false,"hit_count":5,"is_severe":false,"has_gamma":true,"has_biz":false,"platforms":{"途强":0,"纬尔":0,"赛格":4,"伽马":1,"业务系统":0},"narrative":"该车被 <b>5 个</b>预警文件同时命中，含 <b>伽马·车贷资产监控</b>（金融信号）。跨 5 个预警文件同时报警，建议核查车辆状态与客户联系情况。"},"LVTDB21B1SH245951":{"frame":"LVTDB21B1SH245951","customer":"吴朝亮 / 福州众创","hits":["伽马·车贷资产监控","赛格·长时间静止","赛格·三址违规","赛格·无线离线","赛格·有线离线"],"status":"待确认下单","submitted":false,"hit_count":5,"is_severe":false,"has_gamma":true,"has_biz":false,"platforms":{"途强":0,"纬尔":0,"赛格":4,"伽马":1,"业务系统":0},"narrative":"该车被 <b>5 个</b>预警文件同时命中，含 <b>伽马·车贷资产监控</b>（金融信号）。跨 5 个预警文件同时报警，建议核查车辆状态与客户联系情况。"},"LVTDB21B3TDC09674":{"frame":"LVTDB21B3TDC09674","customer":"代后来 / 福州众创","hits":["伽马·车贷资产监控","赛格·长时间静止","赛格·三址违规","赛格·无线离线","赛格·有线离线"],"status":"待确认下单","submitted":false,"hit_count":5,"is_severe":false,"has_gamma":true,"has_biz":false,"platforms":{"途强":0,"纬尔":0,"赛格":4,"伽马":1,"业务系统":0},"narrative":"该车被 <b>5 个</b>预警文件同时命中，含 <b>伽马·车贷资产监控</b>（金融信号）。跨 5 个预警文件同时报警，建议核查车辆状态与客户联系情况。"},"LVTDB21B4SH151885":{"frame":"LVTDB21B4SH151885","customer":"周林权 / 浙J13EN0 / 陈雪强","hits":["业务系统·还款逾期","纬尔·三址违规","赛格·三址违规","赛格·无线离线","赛格·有线离线"],"status":"待确认下单","submitted":false,"hit_count":5,"is_severe":false,"has_gamma":false,"has_biz":true,"platforms":{"途强":0,"纬尔":1,"赛格":3,"伽马":0,"业务系统":1},"narrative":"该车被 <b>5 个</b>预警文件同时命中，含 <b>业务系统·还款逾期</b>（业务信号）。跨 5 个预警文件同时报警，建议核查车辆状态与客户联系情况。"},"LVTDB21B6TH038683":{"frame":"LVTDB21B6TH038683","customer":"白建立 / 福州众创","hits":["伽马·车贷资产监控","赛格·长时间静止","赛格·三址违规","赛格·无线离线","赛格·有线离线"],"status":"待确认下单","submitted":false,"hit_count":5,"is_severe":false,"has_gamma":true,"has_biz":false,"platforms":{"途强":0,"纬尔":0,"赛格":4,"伽马":1,"业务系统":0},"narrative":"该车被 <b>5 个</b>预警文件同时命中，含 <b>伽马·车贷资产监控</b>（金融信号）。跨 5 个预警文件同时报警，建议核查车辆状态与客户联系情况。"},"LVTDB21B9SH222742":{"frame":"LVTDB21B9SH222742","customer":"田永","hits":["业务系统·还款逾期","赛格·长时间静止","赛格·三址违规","赛格·无线离线","赛格·有线离线"],"status":"待确认下单","submitted":false,"hit_count":5,"is_severe":false,"has_gamma":false,"has_biz":true,"platforms":{"途强":0,"纬尔":0,"赛格":4,"伽马":0,"业务系统":1},"narrative":"该车被 <b>5 个</b>预警文件同时命中，含 <b>业务系统·还款逾期</b>（业务信号）。跨 5 个预警文件同时报警，建议核查车辆状态与客户联系情况。"}};
+
+// 钉钉清收派单对接钩子（待对接）
+const DINGTALK_HOOK = {
+  status: '已就绪（待对接）',  // 改成 '已对接' 表示钉钉群机器人/审批流已配通
+  url: '',                       // 钉钉群机器人 webhook 或审批流 URL
+  // 后续对接示例：
+  //   1. 钉钉群机器人：自定义机器人 webhook URL
+  //   2. 钉钉审批流：OA 后台表单 URL
+  //   3. 飞书 / 企微类似
+};
+
+/* 通用图标库 */
+const ICON = {
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>',
+  x:     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>',
+  human: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 016-6h4a6 6 0 016 6v1"/></svg>',
+  alert: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg>',
+  ding:  '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14H9v-2h2v2zm0-3H9V7h2v6zm4 3h-2v-2h2v2zm0-3h-2V7h2v6z"/></svg>',
+  eye:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>'
+};
+
+function switchTab(target) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.target === target));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === target));
+}
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => switchTab(tab.dataset.target));
+});
+function filterRows(boxId, tableId) {
+  const q = document.getElementById(boxId).value.toLowerCase();
+  document.querySelectorAll('#' + tableId + ' tbody tr').forEach(tr => {
+    const txt = tr.textContent.toLowerCase();
+    tr.style.display = !q || txt.includes(q) ? '' : 'none';
+  });
+}
+
+/* drawer 二级信息面板 */
+function openDrawer(frame){
+  const d = CAR_DATA[frame];
+  if(!d) return;
+  const isSevere = d.is_severe;
+  const riskClass = isSevere ? 'severe' : 'warn';
+  const riskLabel = isSevere ? '🔴 严重 (≥6 命中)' : '🟡 高危 (5 命中)';
+
+  // 命中文件 tag（含 platform 颜色 + 伽马/biz 强调）
+  const tagsHtml = d.hits.map(h => {
+    let cls = 'rule-tag';
+    if (h === '伽马·车贷资产监控') cls += ' gamma';
+    else if (h === '业务系统·还款逾期') cls += ' biz';
+    return `<span class="${cls}">${h}</span>`;
+  }).join('');
+
+  // 平台小柱状图
+  const platOrder = ['途强','纬尔','赛格','伽马','业务系统'];
+  const platName = {途强:'途强', 纬尔:'纬尔', 赛格:'赛格', 伽马:'伽马·车贷资产监控', 业务系统:'业务系统·还款逾期'};
+  const platBars = platOrder.map(p => {
+    const n = d.platforms[p] || 0;
+    if(n === 0) return '';
+    const w = Math.max(8, n * 30);
+    return `<div class="plat-row"><span class="nm">${platName[p]}</span><span class="track"><span class="fill ${p === '业务系统' ? 'atbss' : p}" style="width:${w}px"></span></span><span class="n">${n} 文件</span></div>`;
+  }).join('');
+
+  const head = `<div class="drawer-head">
+    <div style="flex:1">
+      <span class="risk-pill ${riskClass}">${riskLabel}</span>
+      <div style="font-size:18px;font-weight:500;font-family:var(--num);letter-spacing:.02em;margin-top:8px">${d.frame}</div>
+      <div style="font-size:12px;color:var(--text-muted);margin-top:4px">点击车架号复制 / 跨 5+ 预警文件命中</div>
+    </div>
+    <span class="close" onclick="closeDrawer()">×</span>
+  </div>`;
+
+  const body = `<div class="drawer-body">
+    <div class="block-title">车辆与订单</div>
+    <div class="field"><span class="lbl">客户</span><span class="val">${d.customer}</span></div>
+    <div class="field"><span class="lbl">车架号</span><span class="val"><b>${d.frame}</b></span></div>
+    <div class="field"><span class="lbl">命中数</span><span class="val"><b style="color:${isSevere ? 'var(--red-text)' : 'var(--amber-text)'};font-size:16px">${d.hit_count}</b> 个预警文件</span></div>
+
+    <div class="block-title">命中预警文件（${d.hit_count} 个）</div>
+    <div class="rule-list">${tagsHtml}</div>
+
+    <div class="block-title">业务平台分布</div>
+    <div class="plat-bars">${platBars || '<div style="color:var(--text-muted);font-size:13px">无平台命中</div>'}</div>
+
+    <div class="block-title">AI 研判（大模型 · 数据驱动）</div>
+    <div class="ai-box">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;margin-top:2px"><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M12 8V4M9 2h6M9 14h.01M15 14h.01"/></svg>
+      <span>${d.narrative}</span>
+    </div>
+
+    <div class="block-title">业务说明</div>
+    <div style="background:var(--blue-bg);border-left:3px solid var(--blue);border-radius:0 6px 6px 0;padding:10px 12px;font-size:12px;color:var(--text-primary);line-height:1.7">
+      本车被多源预警系统命中，但<b>不在「在库现车匹配GPS异常报表」中</b>，因此作为<b>高风险信号</b>展示。
+    </div>
+
+    <div class="block-title">处置状态</div>
+    <div class="st-now" id="stNow-${d.frame}"><i class="dot red"></i> ${d.is_severe ? '红档 · 建议清收' : '高危档 · 建议清收'}</div>
+    <div class="st-hint">处置终态：预填清收 OA，人工确认后下发。</div>
+    <div style="font-size:12px;color:var(--text-muted);margin-top:10px">当前处置状态：<b id="stStatus-${d.frame}" style="color:var(--text-secondary)">${d.status}</b></div>
+  </div>`;
+
+  // drawer-foot：4 按钮处置区（参考风控指挥台黄档核实流程）
+  // 布局：上方"确认派单"全宽红按钮（钉钉 OA 审批流入口）
+  //       下方"核实正常 / 联系不上 / 继续监控"3 个并排
+  const dispatched = d.status === '审批中' || d.status === '待清收' || d.status === '已派单';
+  const mainBtn = dispatched
+    ? `<button class="btn danger" disabled style="opacity:.7">${ICON.check}<span>已派单（${d.status}）</span></button>`
+    : `<button class="btn danger" onclick="confirmDispatch('${d.frame}')">${ICON.ding}<span>确认派单（钉钉OA）</span></button>`;
+  const otherBtns = dispatched ? '' : `<div class="btn-row">
+    <button class="btn" onclick="verifyNormal('${d.frame}')">${ICON.check}<span>核实正常</span></button>
+    <button class="btn" style="color:var(--red-text);border-color:#fbb8b3" onclick="escalateNoContact('${d.frame}')">${ICON.alert}<span>联系不上</span></button>
+    <button class="btn" onclick="keepMonitor('${d.frame}')">${ICON.eye}<span>继续监控</span></button>
+  </div>`;
+  const foot = `<div class="drawer-foot">
+    ${mainBtn}
+    ${otherBtns}
+    <div class="human-note">${ICON.human}<span>人工确认后下发 · 系统不自动收车 · 钉钉对接：${DINGTALK_HOOK.status}</span></div>
+  </div>`;
+
+  document.getElementById('drawer-content').innerHTML = head + body + foot;
+  document.getElementById('drawer').classList.add('open');
+  document.getElementById('overlay').classList.add('open');
+}
+
+function closeDrawer(){
+  document.getElementById('drawer').classList.remove('open');
+  document.getElementById('overlay').classList.remove('open');
+}
+
+/* 确认下发清收 OA 流程
+   当前：模拟状态机 + 预留钉钉对接钩子
+   后续：把 DINGTALK_HOOK.url 填上 + 在 dingtalkSubmit() 里改 window.open / fetch 调用
+*/
+/* 4 个按钮对应的处置动作
+   - confirmDispatch: 钉钉 OA 审批流派单
+   - verifyNormal: 核实正常 → 降绿 + 白名单
+   - escalateNoContact: 联系不上 → 升红 + 自动清收
+   - keepMonitor: 继续监控 → 保持高危观察
+*/
+function confirmDispatch(frame){
+  const d = CAR_DATA[frame];
+  if(!d) return;
+  if(d.status === '审批中' || d.status === '待清收' || d.status === '已派单') return;
+
+  // 1. 钉钉 OA 审批流对接
+  d.status = '审批中';
+  dingtalkSubmit(d, '派单');
+  toast('red', '已发起钉钉 OA 审批流 · 审批中 · ' + frame);
+
+  // 2. 模拟审批通过（1.5 秒后）
+  setTimeout(() => {
+    d.status = '待清收';
+    if(document.getElementById('drawer').classList.contains('open')) openDrawer(frame);
+    toast('ok', 'OA 审批通过 · 待清收 · ' + frame);
+  }, 1500);
+}
+
+function verifyNormal(frame){
+  const d = CAR_DATA[frame];
+  if(!d) return;
+  d.status = '已核实正常';
+  d.dispatched = false;
+  if(document.getElementById('drawer').classList.contains('open')) openDrawer(frame);
+  toast('ok', '已标记核实正常 · 降绿 + 白名单 7 天 · ' + frame);
+}
+
+function escalateNoContact(frame){
+  const d = CAR_DATA[frame];
+  if(!d) return;
+  d.status = '联系不上 · 已升级清收';
+  d.dispatched = true;
+  // 同步触发钉钉派单
+  dingtalkSubmit(d, '联系不上升级');
+  if(document.getElementById('drawer').classList.contains('open')) openDrawer(frame);
+  toast('red', '联系不上 · 已升红 + 自动派单 · ' + frame);
+}
+
+function keepMonitor(frame){
+  const d = CAR_DATA[frame];
+  if(!d) return;
+  d.status = '继续监控中';
+  d.dispatched = false;
+  if(document.getElementById('drawer').classList.contains('open')) openDrawer(frame);
+  toast('amber', '已标记继续监控 · 保持高危观察 · ' + frame);
+}
+
+function dingtalkSubmit(d, reason){
+  // 占位函数 — 后续对接时改这里
+  // 方案 A：钉钉群机器人（推消息到群里）
+  //   fetch(DINGTALK_HOOK.url, {method:'POST', body: JSON.stringify({msgtype:'actionCard', actionCard:{...}})})
+  // 方案 B：钉钉审批流（自动发起 OA）
+  //   window.open(DINGTALK_HOOK.url + '?frame=' + encodeURIComponent(d.frame) + '&reason=' + encodeURIComponent(reason))
+  // 方案 C：飞书 / 企微自定义机器人
+  const payload = {
+    frame: d.frame,
+    customer: d.customer,
+    hits: d.hits,
+    risk: d.is_severe ? '严重' : '高危',
+    reason: reason,
+  };
+  if(DINGTALK_HOOK.url){
+    console.log('[dingtalk] 触发清收派单:', payload, '->', DINGTALK_HOOK.url);
+    // 示例：window.open(DINGTALK_HOOK.url + '?frame=' + encodeURIComponent(d.frame));
+  } else {
+    console.log('[dingtalk] 待对接 — payload:', payload);
+  }
+}
+
+let toastN = 0;
+function toast(kind, msg){
+  const ic = kind === 'ok' ? ICON.check : ICON.alert;
+  const el = document.createElement('div');
+  el.className = 'toast ' + kind;
+  el.innerHTML = ic + '<span>' + msg + '</span>';
+  const wrap = document.getElementById('toasts');
+  wrap.appendChild(el);
+  toastN++;
+  setTimeout(() => {
+    el.style.transition = 'opacity .3s';
+    el.style.opacity = '0';
+    setTimeout(() => el.remove(), 300);
+  }, 2600);
+}
+
+// 键盘 ESC 关闭
+document.addEventListener('keydown', e => { if(e.key === 'Escape') closeDrawer(); });
+</script>
+</body>
+</html>
